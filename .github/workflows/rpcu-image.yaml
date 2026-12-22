@@ -1,0 +1,60 @@
+name: RPCU image
+
+# Builds the fork and pushes zot.rpcu.io/public/jellysweep with two tags:
+#   <sha8>                       immutable, what atlas pins
+#   <upstream tag>-rpcu.<sha8>   readable: the upstream release the fork is based on
+# Tests and lint run in upstream's ci.yml; this workflow only ships images.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rpcu-image-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: zot.rpcu.io/public/jellysweep
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # git describe needs the upstream tags
+
+      - name: Image tags
+        id: meta
+        run: |
+          SHORT_SHA="${GITHUB_SHA::8}"
+          BASE="$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || echo v0.0.0)"
+          VERSION="${BASE}-rpcu.${SHORT_SHA}"
+          echo "tags=${IMAGE}:${SHORT_SHA},${IMAGE}:${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: zot.rpcu.io
+          username: ${{ secrets.REGISTRY_USER }}
+          password: ${{ secrets.REGISTRY_PASSWORD }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: rpcu.Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          build-args: |
+            VERSION=${{ steps.meta.outputs.version }}
+            COMMIT=${{ github.sha }}
+            DATE=${{ steps.meta.outputs.date }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
