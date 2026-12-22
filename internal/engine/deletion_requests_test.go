@@ -1,10 +1,15 @@
 package engine
 
 import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
+	"github.com/jon4hz/jellysweep/internal/config"
 	"github.com/jon4hz/jellysweep/internal/database"
+	"github.com/jon4hz/jellysweep/internal/notify/discord"
 	"github.com/stretchr/testify/require"
 )
 
@@ -107,6 +112,39 @@ func TestDeletionRequestByAdminIsAutoApproved(t *testing.T) {
 
 	h.mustRunCleanup()
 	require.True(t, h.assertMarked(series).UserRequested)
+}
+
+// Every new deletion request, from users and admins, is posted to Discord.
+// Rejected requests are not.
+func TestDeletionRequestNotifiesDiscord(t *testing.T) {
+	var titles []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var p struct {
+			Embeds []struct {
+				Title string `json:"title"`
+			} `json:"embeds"`
+		}
+		require.NoError(t, json.NewDecoder(r.Body).Decode(&p))
+		titles = append(titles, p.Embeds[0].Title)
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer srv.Close()
+
+	h := newHarness(t)
+	h.e.discord = discord.NewClient(&config.DiscordConfig{WebhookURL: srv.URL, Timeout: 5}, "")
+	movie := h.addMovie("Requested Movie")
+	series := h.addSeries("Admin Series")
+
+	_, err := h.requestDeletion(movie, false)
+	require.NoError(t, err)
+	_, err = h.requestDeletion(movie, false)
+	require.ErrorIs(t, err, ErrDeletionAlreadyRequested)
+	_, err = h.requestDeletion(series, true)
+	require.NoError(t, err)
+
+	require.Len(t, titles, 2)
+	require.Contains(t, titles[0], "Requested Movie")
+	require.Contains(t, titles[1], "Admin Series")
 }
 
 // An item already picked up by the filters keeps its date but becomes sticky.

@@ -26,6 +26,11 @@ title or year.
   `unavailable`: jellysweep deletes through the arrs.
 - New table `deletion_requests` (auto-migrated). History event
   `deletion_requested`. ntfy notifies admins of new requests if ntfy is set up.
+- **Discord**: with `discord.enabled` and `discord.webhook_url` (env
+  `JELLYSWEEP_DISCORD_ENABLED` / `JELLYSWEEP_DISCORD_WEBHOOK_URL`), every new
+  deletion request is posted to the webhook (requester, library, link to the
+  admin panel; admin requests are marked as auto-approved).
+  Code: `internal/notify/discord/`.
 
 Code: `internal/engine/deletion_requests.go`,
 `internal/database/deletion_request.go`,

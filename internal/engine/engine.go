@@ -30,6 +30,7 @@ import (
 	streamfilter "github.com/jon4hz/jellysweep/internal/filter/stream_filter"
 	tagsfilter "github.com/jon4hz/jellysweep/internal/filter/tags_filter"
 	tunarrfilter "github.com/jon4hz/jellysweep/internal/filter/tunarr_filter"
+	"github.com/jon4hz/jellysweep/internal/notify/discord"
 	"github.com/jon4hz/jellysweep/internal/notify/email"
 	"github.com/jon4hz/jellysweep/internal/notify/ntfy"
 	"github.com/jon4hz/jellysweep/internal/notify/webpush"
@@ -62,6 +63,7 @@ type Engine struct {
 	radarr     arr.Arrer
 	email      *email.NotificationService
 	ntfy       *ntfy.Client
+	discord    *discord.Client
 	webpush    *webpush.Client
 	scheduler  *scheduler.Scheduler
 
@@ -88,6 +90,7 @@ type engineDeps struct {
 	radarr        arr.Arrer // may be nil
 	email         *email.NotificationService
 	ntfy          *ntfy.Client
+	discord       *discord.Client // may be nil
 	webpush       *webpush.Client
 	filters       *filter.Filter
 	policyFactory func(usage policy.UsageFunc) []policy.Policy
@@ -184,6 +187,12 @@ func New(cfg *config.Config, db database.DB, initialDBMigration bool) (*Engine, 
 		ntfyClient = ntfy.NewClient(cfg.Ntfy)
 	}
 
+	// Initialize Discord webhook client
+	var discordClient *discord.Client
+	if cfg.Discord != nil && cfg.Discord.Enabled {
+		discordClient = discord.NewClient(cfg.Discord, cfg.ServerURL)
+	}
+
 	// Initialize webpush client
 	var webpushClient *webpush.Client
 	if cfg.WebPush != nil && cfg.WebPush.Enabled {
@@ -198,6 +207,7 @@ func New(cfg *config.Config, db database.DB, initialDBMigration bool) (*Engine, 
 		radarr:     radarrClient,
 		email:      emailService,
 		ntfy:       ntfyClient,
+		discord:    discordClient,
 		webpush:    webpushClient,
 		filters:    filters,
 		policyFactory: func(usage policy.UsageFunc) []policy.Policy {
@@ -232,6 +242,7 @@ func newEngine(cfg *config.Config, db database.DB, initialDBMigration bool, deps
 		radarr:             deps.radarr,
 		email:              deps.email,
 		ntfy:               deps.ntfy,
+		discord:            deps.discord,
 		webpush:            deps.webpush,
 		scheduler:          sched,
 		data: &data{

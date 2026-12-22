@@ -92,6 +92,8 @@ type Config struct {
 	Ntfy *NtfyConfig `yaml:"ntfy" mapstructure:"ntfy"`
 	// WebPush holds the webpush notification configuration.
 	WebPush *WebPushConfig `yaml:"webpush" mapstructure:"webpush"`
+	// Discord holds the Discord webhook notification configuration.
+	Discord *DiscordConfig `yaml:"discord" mapstructure:"discord"`
 	// ServerURL is the base URL of the Jellysweep server.
 	ServerURL string `yaml:"server_url" mapstructure:"server_url"`
 	// Cache holds the cache engine configuration.
@@ -219,6 +221,16 @@ type NtfyConfig struct {
 	Password string `yaml:"password" mapstructure:"password"`
 	// Token is the ntfy token for authentication.
 	Token string `yaml:"token" mapstructure:"token"`
+	// Timeout is the HTTP client timeout in seconds.
+	Timeout int `yaml:"timeout" mapstructure:"timeout"`
+}
+
+// DiscordConfig holds the Discord webhook notification configuration.
+type DiscordConfig struct {
+	// Enabled indicates whether Discord notifications are enabled.
+	Enabled bool `yaml:"enabled" mapstructure:"enabled"`
+	// WebhookURL is the Discord webhook to post to.
+	WebhookURL string `yaml:"webhook_url" mapstructure:"webhook_url"`
 	// Timeout is the HTTP client timeout in seconds.
 	Timeout int `yaml:"timeout" mapstructure:"timeout"`
 }
@@ -535,6 +547,11 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("webpush.public_key", "")
 	v.SetDefault("webpush.private_key", "")
 	v.SetDefault("webpush.timeout", 30)
+
+	// Discord defaults
+	v.SetDefault("discord.enabled", false)
+	v.SetDefault("discord.webhook_url", "")
+	v.SetDefault("discord.timeout", 30)
 }
 
 // the auto env function from viper only works for nested structs, if the struct to which a value binds isn't nil.
@@ -584,6 +601,11 @@ func bindNestedEnv(v *viper.Viper) {
 	v.MustBindEnv("database.user", "JELLYSWEEP_DATABASE_USER")
 	v.MustBindEnv("database.password", "JELLYSWEEP_DATABASE_PASSWORD")
 	v.MustBindEnv("database.ssl_mode", "JELLYSWEEP_DATABASE_SSL_MODE")
+
+	// Discord
+	v.MustBindEnv("discord.enabled", "JELLYSWEEP_DISCORD_ENABLED")
+	v.MustBindEnv("discord.webhook_url", "JELLYSWEEP_DISCORD_WEBHOOK_URL")
+	v.MustBindEnv("discord.timeout", "JELLYSWEEP_DISCORD_TIMEOUT")
 }
 
 // validateConfig validates the configuration.
@@ -813,6 +835,10 @@ func validateConfig(c *Config) error {
 		if c.Ntfy.Topic == "" {
 			return fmt.Errorf("ntfy topic is required when ntfy notifications are enabled")
 		}
+	}
+
+	if c.Discord != nil && c.Discord.Enabled && c.Discord.WebhookURL == "" {
+		return fmt.Errorf("discord webhook URL is required when discord notifications are enabled")
 	}
 
 	if c.WebPush != nil && c.WebPush.Enabled {

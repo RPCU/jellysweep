@@ -14,6 +14,7 @@ import (
 	"github.com/jon4hz/jellysweep/internal/database"
 	"github.com/jon4hz/jellysweep/internal/engine/arr"
 	"github.com/jon4hz/jellysweep/internal/engine/jellyfin"
+	"github.com/jon4hz/jellysweep/internal/notify/discord"
 	jellyfinAPI "github.com/sj14/jellyfin-go/api"
 	"golang.org/x/sync/errgroup"
 	"gorm.io/gorm"
@@ -235,6 +236,18 @@ func (e *Engine) RequestDeletion(ctx context.Context, jellyfinID string, userID 
 	if !isAdmin && e.ntfy != nil {
 		if err := e.ntfy.SendDeletionRequest(ctx, request.Title, string(request.MediaType), username); err != nil {
 			log.Error("failed to send ntfy deletion request notification", "error", err)
+		}
+	}
+	if e.discord != nil {
+		if err := e.discord.SendDeletionRequest(ctx, discord.DeletionRequest{
+			Title:        request.Title,
+			Year:         request.Year,
+			MediaType:    string(request.MediaType),
+			Library:      request.LibraryName,
+			Username:     username,
+			AutoApproved: isAdmin,
+		}); err != nil {
+			log.Error("failed to send discord deletion request notification", "error", err)
 		}
 	}
 	return isAdmin, nil
