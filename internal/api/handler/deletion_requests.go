@@ -124,15 +124,27 @@ func (h *Handler) GetMyDeletionRequests(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"success": true, "requests": toDeletionRequestItems(requests, false)})
 }
 
-// GetDeletionRequests returns the deletion requests awaiting a decision.
+// GetDeletionRequests returns the deletion requests awaiting a decision and the latest settled ones.
 func (h *AdminHandler) GetDeletionRequests(c *gin.Context) {
 	requests, err := h.engine.GetPendingDeletionRequests(c.Request.Context())
 	if err != nil {
 		jsonError(c, http.StatusInternalServerError, "Failed to get deletion requests")
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"success": true, "requests": toDeletionRequestItems(requests, true)})
+	recent, err := h.engine.GetRecentDeletionRequests(c.Request.Context(), recentDeletionRequests)
+	if err != nil {
+		jsonError(c, http.StatusInternalServerError, "Failed to get deletion requests")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"success":  true,
+		"requests": toDeletionRequestItems(requests, true),
+		"recent":   toDeletionRequestItems(recent, true),
+	})
 }
+
+// recentDeletionRequests is how many settled requests the admin panel lists.
+const recentDeletionRequests = 30
 
 // AcceptDeletionRequest approves a deletion request.
 func (h *AdminHandler) AcceptDeletionRequest(c *gin.Context) {

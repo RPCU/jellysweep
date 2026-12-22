@@ -105,6 +105,14 @@ func TestDeletionRequestFlowOverRealRoutes(t *testing.T) {
 	resp, _ = admin.postJSON("/admin/api/deletion-requests/"+id+"/decline", nil)
 	require.Equal(t, http.StatusBadRequest, resp.StatusCode, "a decided request cannot be decided again")
 
+	resp, body = admin.get("/admin/api/deletion-requests")
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.Empty(t, body["requests"])
+	recent := body["recent"].([]any)
+	require.Len(t, recent, 1, "decided requests stay visible to admins")
+	require.Equal(t, "approved", recent[0].(map[string]any)["status"])
+	require.Equal(t, "alice", recent[0].(map[string]any)["username"])
+
 	got, err := f.db.GetDeletionRequestByID(t.Context(), uint(request["id"].(float64)))
 	require.NoError(t, err)
 	require.Equal(t, database.RequestStatusApproved, got.Status)

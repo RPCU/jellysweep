@@ -267,6 +267,11 @@ func (e *Engine) GetPendingDeletionRequests(ctx context.Context) ([]database.Del
 	return e.db.GetDeletionRequests(ctx, database.RequestStatusPending)
 }
 
+// GetRecentDeletionRequests returns the latest decided or queued deletion requests.
+func (e *Engine) GetRecentDeletionRequests(ctx context.Context, limit int) ([]database.DeletionRequest, error) {
+	return e.db.GetRecentSettledDeletionRequests(ctx, limit)
+}
+
 // GetUserDeletionRequests returns a user's deletion requests, newest first.
 func (e *Engine) GetUserDeletionRequests(ctx context.Context, userID uint) ([]database.DeletionRequest, error) {
 	return e.db.GetDeletionRequestsByUser(ctx, userID)

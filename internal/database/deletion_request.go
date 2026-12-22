@@ -36,6 +36,7 @@ type DeletionRequestDB interface {
 	GetDeletionRequestByID(ctx context.Context, id uint) (*DeletionRequest, error)
 	GetDeletionRequests(ctx context.Context, statuses ...RequestStatus) ([]DeletionRequest, error)
 	GetDeletionRequestsByUser(ctx context.Context, userID uint) ([]DeletionRequest, error)
+	GetRecentSettledDeletionRequests(ctx context.Context, limit int) ([]DeletionRequest, error)
 	GetActiveDeletionRequestByJellyfinID(ctx context.Context, jellyfinID string) (*DeletionRequest, error)
 	UpdateDeletionRequest(ctx context.Context, request *DeletionRequest) error
 	SetMediaUserRequested(ctx context.Context, mediaID uint) error
@@ -81,6 +82,21 @@ func (c *Client) GetDeletionRequestsByUser(ctx context.Context, userID uint) ([]
 	var requests []DeletionRequest
 	if err := c.db.WithContext(ctx).Where("user_id = ?", userID).Order("created_at DESC").Find(&requests).Error; err != nil {
 		log.Error("failed to get deletion requests by user", "error", err)
+		return nil, err
+	}
+	return requests, nil
+}
+
+// GetRecentSettledDeletionRequests returns the latest requests that are no
+// longer pending, newest first.
+func (c *Client) GetRecentSettledDeletionRequests(ctx context.Context, limit int) ([]DeletionRequest, error) {
+	var requests []DeletionRequest
+	err := c.db.WithContext(ctx).Preload("User").
+		Where("status <> ?", RequestStatusPending).
+		Order("updated_at DESC").Limit(limit).
+		Find(&requests).Error
+	if err != nil {
+		log.Error("failed to get recent deletion requests", "error", err)
 		return nil, err
 	}
 	return requests, nil
