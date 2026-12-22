@@ -187,12 +187,17 @@ func (ic *ImageCache) ServeImage(ctx context.Context, mediaID uint, w http.Respo
 		return err
 	}
 
-	if media.PosterURL == "" {
+	return ic.ServeURL(ctx, media.PosterURL, w, r)
+}
+
+// ServeURL serves the image at imageURL, downloading and caching it on first use.
+func (ic *ImageCache) ServeURL(ctx context.Context, imageURL string, w http.ResponseWriter, r *http.Request) error {
+	if imageURL == "" {
 		http.NotFound(w, r)
 		return nil
 	}
 
-	cacheFilePath, err := ic.GetCachedImagePath(ctx, media.PosterURL)
+	cacheFilePath, err := ic.GetCachedImagePath(ctx, imageURL)
 	if err != nil {
 		log.Error("failed to get cached image", "error", err)
 		http.Error(w, "Failed to get image", http.StatusInternalServerError)

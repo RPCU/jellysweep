@@ -6,9 +6,12 @@ the atlas production cluster (`clusters/production/jellysweep/`) as
 
 ## What the fork adds
 
-**Deletion requests**: any user can search the libraries (dashboard tab
+**Deletion requests**: any user can browse the libraries (dashboard tab
 "Request deletion") and ask for a movie or series to be deleted, even if
-jellysweep has not picked it up.
+jellysweep has not picked it up. The browser shows posters (from Jellyfin,
+through the image cache), the date added, the last stream (stats backend) and
+the size of movies, filtered by library, searchable, and sorted by date added,
+title or year.
 
 - Requests wait for an admin in the admin panel (Approval Queue tab, "Deletion
   requests"). Requests from admins are approved right away.
@@ -30,7 +33,8 @@ Code: `internal/engine/deletion_requests.go`,
 `internal/engine/jellyfin/search.go`,
 `web/templates/components/deletion-requests.templ`.
 
-API (session auth): `GET /api/library/search?q=`,
+API (session auth): `GET /api/library/items?library=&q=&sort=oldest|newest|title|year&page=`,
+`GET /api/library/:jellyfinId/image`,
 `POST /api/library/:jellyfinId/request-delete`, `GET /api/deletion-requests`;
 admin: `GET /admin/api/deletion-requests`,
 `POST /admin/api/deletion-requests/:id/{accept,decline}`.

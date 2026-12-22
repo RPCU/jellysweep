@@ -4,13 +4,18 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/url"
+	"slices"
 	"strings"
 	"time"
 
 	"charm.land/log/v2"
 	"github.com/jon4hz/jellysweep/internal/database"
 	"github.com/jon4hz/jellysweep/internal/engine/arr"
+	"github.com/jon4hz/jellysweep/internal/engine/jellyfin"
 	jellyfinAPI "github.com/sj14/jellyfin-go/api"
+	"golang.org/x/sync/errgroup"
 	"gorm.io/gorm"
 )
 
@@ -27,16 +32,38 @@ var (
 	ErrDeletionRequestNotPending = errors.New("deletion request is not pending")
 )
 
-// librarySearchLimit caps the search results per library.
-const librarySearchLimit = 25
+// libraryPageSize is the number of items per library browser page.
+const libraryPageSize = 24
 
-// LibrarySearchResult is a library item a user can request the deletion of.
-type LibrarySearchResult struct {
+// LibraryQuery selects a page of the library browser.
+type LibraryQuery struct {
+	Library string // empty = every enabled library
+	Query   string // optional title search
+	Sort    string // oldest (default), newest, title, year
+	Page    int    // 1-based
+}
+
+// LibraryPage is one page of the library browser.
+type LibraryPage struct {
+	Items     []LibraryItem `json:"items"`
+	Total     int           `json:"total"`
+	Page      int           `json:"page"`
+	PageSize  int           `json:"pageSize"`
+	Libraries []string      `json:"libraries"`
+}
+
+// LibraryItem is a library item a user can request the deletion of.
+type LibraryItem struct {
 	JellyfinID  string             `json:"jellyfinId"`
 	Title       string             `json:"title"`
 	Year        int32              `json:"year"`
 	MediaType   database.MediaType `json:"mediaType"`
 	LibraryName string             `json:"libraryName"`
+	AddedAt     *time.Time         `json:"addedAt,omitempty"`
+	// LastPlayed is the last stream according to the stats backend.
+	LastPlayed *time.Time `json:"lastPlayed,omitempty"`
+	// FileSize is only known for movies.
+	FileSize int64 `json:"fileSize,omitempty"`
 	// Scheduled is set when the item is already in the deletion queue.
 	Scheduled bool       `json:"scheduled"`
 	DeleteAt  *time.Time `json:"deleteAt,omitempty"`
@@ -52,17 +79,31 @@ func mediaTypeFromKind(kind jellyfinAPI.BaseItemKind) database.MediaType {
 	return database.MediaTypeMovie
 }
 
-// SearchLibrary searches the enabled libraries by title and reports whether
-// each result is already queued or requested.
-func (e *Engine) SearchLibrary(ctx context.Context, query string) ([]LibrarySearchResult, error) {
-	query = strings.TrimSpace(query)
-	if query == "" {
-		return []LibrarySearchResult{}, nil
+// EnabledLibraries returns the names of the libraries jellysweep manages, sorted.
+func (e *Engine) EnabledLibraries() []string {
+	names := make([]string, 0, len(e.cfg.Libraries))
+	for name, library := range e.cfg.Libraries {
+		if library != nil && library.Enabled {
+			names = append(names, name)
+		}
 	}
+	slices.Sort(names)
+	return names
+}
 
-	items, err := e.jellyfin.SearchItems(ctx, query, librarySearchLimit)
+// BrowseLibrary returns a page of movies and series from the enabled
+// libraries, with their queue/request state and last stream.
+func (e *Engine) BrowseLibrary(ctx context.Context, q LibraryQuery) (*LibraryPage, error) {
+	page := max(q.Page, 1)
+	items, total, err := e.jellyfin.BrowseItems(ctx, jellyfin.BrowseOptions{
+		Library: q.Library,
+		Query:   strings.TrimSpace(q.Query),
+		Sort:    q.Sort,
+		Offset:  int32((page - 1) * libraryPageSize), //nolint:gosec // bounded by the page size
+		Limit:   libraryPageSize,
+	})
 	if err != nil {
-		return nil, fmt.Errorf("failed to search jellyfin: %w", err)
+		return nil, fmt.Errorf("failed to browse jellyfin: %w", err)
 	}
 
 	queued, err := e.liveMediaByJellyfinID(ctx)
@@ -78,28 +119,72 @@ func (e *Engine) SearchLibrary(ctx context.Context, query string) ([]LibrarySear
 		requested[r.JellyfinID] = struct{}{}
 	}
 
-	results := make([]LibrarySearchResult, 0, len(items))
-	for _, item := range items {
-		result := LibrarySearchResult{
+	result := make([]LibraryItem, len(items))
+	for i, item := range items {
+		li := LibraryItem{
 			JellyfinID:  item.GetId(),
 			Title:       item.GetName(),
 			Year:        item.GetProductionYear(),
 			MediaType:   mediaTypeFromKind(item.GetType()),
 			LibraryName: item.ParentLibraryName,
+			FileSize:    jellyfin.ItemFileSize(item),
 		}
-		if media, ok := queued[result.JellyfinID]; ok {
-			result.Scheduled = true
-			result.Protected = isProtected(media)
+		if added := item.GetDateCreated(); !added.IsZero() {
+			li.AddedAt = &added
+		}
+		if media, ok := queued[li.JellyfinID]; ok {
+			li.Scheduled = true
+			li.Protected = isProtected(media)
 			deleteAt := media.EstimatedDeleteAt
 			if deleteAt.IsZero() {
 				deleteAt = media.DefaultDeleteAt
 			}
-			result.DeleteAt = &deleteAt
+			li.DeleteAt = &deleteAt
 		}
-		_, result.Requested = requested[result.JellyfinID]
-		results = append(results, result)
+		_, li.Requested = requested[li.JellyfinID]
+		result[i] = li
 	}
-	return results, nil
+	e.fillLastPlayed(ctx, result)
+
+	return &LibraryPage{
+		Items:     result,
+		Total:     int(total),
+		Page:      page,
+		PageSize:  libraryPageSize,
+		Libraries: e.EnabledLibraries(),
+	}, nil
+}
+
+// fillLastPlayed asks the stats backend for each item's last stream, a few at
+// a time. Failures leave the date empty.
+func (e *Engine) fillLastPlayed(ctx context.Context, items []LibraryItem) {
+	if e.stats == nil {
+		return
+	}
+	var g errgroup.Group
+	g.SetLimit(6)
+	for i := range items {
+		g.Go(func() error {
+			lastPlayed, err := e.stats.GetItemLastPlayed(ctx, items[i].JellyfinID)
+			if err != nil {
+				log.Debug("failed to get last played time", "title", items[i].Title, "error", err)
+				return nil
+			}
+			if !lastPlayed.IsZero() {
+				items[i].LastPlayed = &lastPlayed
+			}
+			return nil
+		})
+	}
+	_ = g.Wait()
+}
+
+// ServeLibraryImage serves a library item's poster from Jellyfin, through the
+// image cache.
+func (e *Engine) ServeLibraryImage(ctx context.Context, jellyfinID string, w http.ResponseWriter, r *http.Request) error {
+	imageURL := fmt.Sprintf("%s/Items/%s/Images/Primary?maxWidth=400",
+		strings.TrimRight(e.cfg.Jellyfin.URL, "/"), url.PathEscape(jellyfinID))
+	return e.imageCache.ServeURL(ctx, imageURL, w, r)
 }
 
 // RequestDeletion records a user's request to delete a library item. Requests

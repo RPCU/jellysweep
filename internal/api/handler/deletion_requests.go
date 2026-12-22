@@ -3,6 +3,8 @@ package handler
 import (
 	"errors"
 	"net/http"
+	"regexp"
+	"strconv"
 	"time"
 
 	"charm.land/log/v2"
@@ -45,24 +47,37 @@ func toDeletionRequestItems(requests []database.DeletionRequest, withUser bool) 
 	return items
 }
 
-// SearchLibrary searches the enabled libraries for items to request the deletion of.
-func (h *Handler) SearchLibrary(c *gin.Context) {
+// BrowseLibrary returns a page of the library browser.
+func (h *Handler) BrowseLibrary(c *gin.Context) {
 	if getUser(c) == nil {
 		return
 	}
-	query := c.Query("q")
-	if len([]rune(query)) < 2 {
-		jsonError(c, http.StatusBadRequest, "Search needs at least 2 characters")
-		return
-	}
-
-	results, err := h.engine.SearchLibrary(c.Request.Context(), query)
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	result, err := h.engine.BrowseLibrary(c.Request.Context(), engine.LibraryQuery{
+		Library: c.Query("library"),
+		Query:   c.Query("q"),
+		Sort:    c.Query("sort"),
+		Page:    page,
+	})
 	if err != nil {
-		log.Error("Library search failed", "error", err)
-		jsonError(c, http.StatusInternalServerError, "Library search failed")
+		log.Error("Library browse failed", "error", err)
+		jsonError(c, http.StatusInternalServerError, "Failed to load the library")
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"success": true, "results": results})
+	c.JSON(http.StatusOK, gin.H{"success": true, "page": result})
+}
+
+// jellyfinIDPattern matches Jellyfin item IDs (GUIDs, with or without dashes).
+var jellyfinIDPattern = regexp.MustCompile(`^[0-9a-fA-F-]{32,36}$`)
+
+// LibraryImage serves a library item's poster.
+func (h *Handler) LibraryImage(c *gin.Context) {
+	id := c.Param("jellyfinId")
+	if !jellyfinIDPattern.MatchString(id) {
+		c.Status(http.StatusBadRequest)
+		return
+	}
+	_ = h.engine.ServeLibraryImage(c.Request.Context(), id, c.Writer, c.Request) // errors are already answered
 }
 
 // RequestDeletion requests the deletion of a library item.

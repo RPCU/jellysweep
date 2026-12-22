@@ -151,23 +151,29 @@ func TestDeletionRequestUnknownItem(t *testing.T) {
 	require.ErrorIs(t, err, ErrItemNotInLibrary)
 }
 
-func TestSearchLibrary(t *testing.T) {
+func TestBrowseLibrary(t *testing.T) {
 	h := newHarness(t)
 	h.cfg.Libraries["Movies"].Filter.ExcludeTags = []string{"keep"}
 	queued := h.addMovie("Alpha Queued")
 	requested := h.addMovie("Alpha Requested", withArrTags("keep"))
 	h.addMovie("Beta Other", withArrTags("keep"))
+	show := h.addSeries("Gamma Show", withArrTags("keep"))
+	h.cfg.Libraries["TV"].Filter.ExcludeTags = []string{"keep"}
 	h.mustRunCleanup()
 
 	_, err := h.requestDeletion(requested, false)
 	require.NoError(t, err)
+	watched := time.Now().Add(-48 * time.Hour)
+	h.stream(show, watched)
 
-	results, err := h.e.SearchLibrary(t.Context(), "alpha")
+	page, err := h.e.BrowseLibrary(t.Context(), LibraryQuery{Query: "alpha"})
 	require.NoError(t, err)
-	require.Len(t, results, 2)
-	byID := map[string]LibrarySearchResult{}
-	for _, r := range results {
-		byID[r.JellyfinID] = r
+	require.Equal(t, 2, page.Total)
+	require.Equal(t, 1, page.Page)
+	require.Equal(t, []string{"Movies", "TV"}, page.Libraries)
+	byID := map[string]LibraryItem{}
+	for _, item := range page.Items {
+		byID[item.JellyfinID] = item
 	}
 	require.True(t, byID[queued.jellyfinID].Scheduled)
 	require.NotNil(t, byID[queued.jellyfinID].DeleteAt)
@@ -176,7 +182,17 @@ func TestSearchLibrary(t *testing.T) {
 	require.False(t, byID[requested.jellyfinID].Scheduled)
 	require.Equal(t, "Movies", byID[requested.jellyfinID].LibraryName)
 
-	empty, err := h.e.SearchLibrary(t.Context(), "   ")
+	// Browsing one library without a search, with the last stream filled in.
+	page, err = h.e.BrowseLibrary(t.Context(), LibraryQuery{Library: "TV"})
 	require.NoError(t, err)
-	require.Empty(t, empty)
+	require.Len(t, page.Items, 1)
+	require.Equal(t, show.jellyfinID, page.Items[0].JellyfinID)
+	require.NotNil(t, page.Items[0].LastPlayed)
+	require.WithinDuration(t, watched, *page.Items[0].LastPlayed, time.Second)
+
+	// Paging past the end returns no items but keeps the total.
+	page, err = h.e.BrowseLibrary(t.Context(), LibraryQuery{Page: 2})
+	require.NoError(t, err)
+	require.Empty(t, page.Items)
+	require.Equal(t, 4, page.Total)
 }

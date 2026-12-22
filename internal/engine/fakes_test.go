@@ -16,6 +16,7 @@ import (
 
 	"github.com/jon4hz/jellysweep/internal/config"
 	"github.com/jon4hz/jellysweep/internal/engine/arr"
+	"github.com/jon4hz/jellysweep/internal/engine/jellyfin"
 	jellyfinAPI "github.com/sj14/jellyfin-go/api"
 )
 
@@ -185,16 +186,23 @@ func (f *fakeJellyfin) GetJellyfinItems(context.Context) ([]arr.JellyfinItem, er
 	return slices.Clone(f.items), nil
 }
 
-func (f *fakeJellyfin) SearchItems(_ context.Context, query string, limit int32) ([]arr.JellyfinItem, error) {
+func (f *fakeJellyfin) BrowseItems(_ context.Context, opts jellyfin.BrowseOptions) ([]arr.JellyfinItem, int32, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	var result []arr.JellyfinItem
+	var matches []arr.JellyfinItem
 	for _, item := range f.items {
-		if strings.Contains(strings.ToLower(item.GetName()), strings.ToLower(query)) && int32(len(result)) < limit {
-			result = append(result, item)
+		if opts.Library != "" && item.ParentLibraryName != opts.Library {
+			continue
 		}
+		if opts.Query != "" && !strings.Contains(strings.ToLower(item.GetName()), strings.ToLower(opts.Query)) {
+			continue
+		}
+		matches = append(matches, item)
 	}
-	return result, nil
+	slices.SortFunc(matches, func(a, b arr.JellyfinItem) int { return strings.Compare(a.GetName(), b.GetName()) })
+	lo := min(int(opts.Offset), len(matches))
+	hi := min(lo+int(opts.Limit), len(matches))
+	return matches[lo:hi], int32(len(matches)), nil
 }
 
 func (f *fakeJellyfin) GetLibraryItem(_ context.Context, itemID string) (*arr.JellyfinItem, error) {

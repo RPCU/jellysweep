@@ -1,26 +1,38 @@
 package components
 
-// DeletionRequestTab lets a user search the libraries and request the deletion
-// of any movie or series. It also lists the user's own requests.
+// DeletionRequestTab lets a user browse or search the libraries and request
+// the deletion of any movie or series. It also lists the user's own requests.
 templ DeletionRequestTab() {
 	<div class="space-y-6">
 		<div class="card-no-hover p-6">
 			<h2 class="text-lg font-semibold text-gray-100">Request a deletion</h2>
 			<p class="mt-1 text-sm text-gray-400">
-				Finished with something? Search the library and ask for it to be removed.
+				Browse the libraries and ask for what nobody watches anymore to be removed.
 				Once an admin approves, it joins the deletion queue with the usual waiting period.
 			</p>
-			<div class="mt-4">
-				<input
-					id="deletion-search-input"
-					type="search"
-					autocomplete="off"
-					placeholder="Search movies and series…"
-					class="input-field w-full"
-				/>
+			<div class="mt-4 flex flex-col lg:flex-row lg:items-center gap-3">
+				<div id="library-pills" class="flex flex-wrap gap-2"></div>
+				<div class="flex flex-1 gap-3">
+					<input
+						id="deletion-search-input"
+						type="search"
+						autocomplete="off"
+						placeholder="Search titles…"
+						class="input-field flex-1 min-w-0"
+					/>
+					<select id="library-sort" class="input-field w-auto">
+						<option value="oldest">Oldest added</option>
+						<option value="newest">Newest added</option>
+						<option value="title">Title</option>
+						<option value="year">Release year</option>
+					</select>
+				</div>
 			</div>
 			<div id="deletion-search-status" class="mt-3 text-sm text-gray-500"></div>
-			<ul id="deletion-search-results" class="mt-3 divide-y divide-gray-700"></ul>
+			<div id="library-grid" class="mt-3 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-4"></div>
+			<div class="mt-4 text-center">
+				<button type="button" id="library-load-more" class="btn-secondary text-sm hidden">Load more</button>
+			</div>
 		</div>
 		<div class="card-no-hover p-6">
 			<h2 class="text-lg font-semibold text-gray-100">My deletion requests</h2>
@@ -36,18 +48,28 @@ templ DeletionRequestTab() {
 				denied: ['Declined', 'bg-gray-700 text-gray-300'],
 				unavailable: ['Not managed by Sonarr/Radarr', 'bg-gray-700 text-gray-300'],
 			};
+			const state = { library: '', query: '', sort: 'oldest', page: 1, loaded: 0, total: 0, seq: 0, librariesShown: false };
+
+			const esc = (text) => window.escapeHtml(String(text ?? ''));
 
 			function badge(text, classes) {
-				return '<span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ' + classes + '">' + window.escapeHtml(text) + '</span>';
+				return '<span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ' + classes + '">' + esc(text) + '</span>';
 			}
 
-			function describe(item) {
-				const type = item.mediaType === 'tv' ? 'Series' : 'Movie';
-				const year = item.year ? ' (' + item.year + ')' : '';
-				return '<div class="min-w-0">' +
-					'<p class="text-gray-100 font-medium truncate">' + window.escapeHtml(item.title) + window.escapeHtml(year) + '</p>' +
-					'<p class="text-xs text-gray-400">' + type + ' · ' + window.escapeHtml(item.libraryName || '') + '</p>' +
-				'</div>';
+			function ago(iso) {
+				const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
+				if (days < 1) return 'today';
+				if (days < 30) return days + (days === 1 ? ' day ago' : ' days ago');
+				const months = Math.floor(days / 30.4);
+				if (months < 12) return months + (months === 1 ? ' month ago' : ' months ago');
+				const years = Math.floor(days / 365);
+				return years + (years === 1 ? ' year ago' : ' years ago');
+			}
+
+			function size(bytes) {
+				if (!bytes) return '';
+				const gb = bytes / 1073741824;
+				return gb >= 1 ? gb.toFixed(1) + ' GB' : Math.round(bytes / 1048576) + ' MB';
 			}
 
 			async function fetchJSON(url, options) {
@@ -59,43 +81,91 @@ templ DeletionRequestTab() {
 				return data;
 			}
 
-			function renderResults(results) {
-				const list = document.getElementById('deletion-search-results');
-				const status = document.getElementById('deletion-search-status');
-				list.innerHTML = '';
-				status.textContent = results.length === 0 ? 'No matches.' : '';
-				for (const item of results) {
-					const li = document.createElement('li');
-					li.className = 'py-3 flex items-center justify-between gap-4';
-					let action;
-					if (item.scheduled) {
-						const when = item.deleteAt ? new Date(item.deleteAt).toLocaleDateString() : '';
-						action = item.protected
-							? badge('Protected by a keep request', 'bg-green-900 text-green-200')
-							: badge('Already leaving ' + when, 'bg-red-900 text-red-200');
-					} else if (item.requested) {
-						action = badge('Already requested', 'bg-yellow-900 text-yellow-200');
-					} else {
-						action = '<button type="button" class="btn-danger text-sm shrink-0" data-request-delete="' + window.escapeHtml(item.jellyfinId) + '">Request deletion</button>';
-					}
-					li.innerHTML = describe(item) + '<div class="shrink-0">' + action + '</div>';
-					list.appendChild(li);
-				}
+			function describe(item) {
+				const type = item.mediaType === 'tv' ? 'Series' : 'Movie';
+				const year = item.year ? ' (' + item.year + ')' : '';
+				return '<div class="min-w-0">' +
+					'<p class="text-gray-100 font-medium truncate">' + esc(item.title + year) + '</p>' +
+					'<p class="text-xs text-gray-400">' + type + ' · ' + esc(item.libraryName) + '</p>' +
+				'</div>';
 			}
 
-			async function search(query) {
-				const status = document.getElementById('deletion-search-status');
-				if (query.trim().length < 2) {
-					document.getElementById('deletion-search-results').innerHTML = '';
-					status.textContent = '';
-					return;
+			function renderPills(libraries) {
+				if (state.librariesShown) return;
+				state.librariesShown = true;
+				const pills = document.getElementById('library-pills');
+				const names = [''].concat(libraries);
+				pills.innerHTML = names.map(name =>
+					'<button type="button" class="library-pill px-3 py-1.5 rounded-full text-sm font-medium transition-colors" data-library="' + esc(name) + '">' +
+					esc(name || 'All') + '</button>').join('');
+				updatePills();
+			}
+
+			function updatePills() {
+				document.querySelectorAll('.library-pill').forEach(pill => {
+					const active = pill.getAttribute('data-library') === state.library;
+					pill.className = 'library-pill px-3 py-1.5 rounded-full text-sm font-medium transition-colors ' +
+						(active ? 'bg-indigo-600 text-white' : 'bg-gray-700 text-gray-300 hover:bg-gray-600');
+				});
+			}
+
+			function card(item) {
+				let action;
+				if (item.scheduled) {
+					action = item.protected
+						? badge('Protected by a keep request', 'bg-green-900 text-green-200')
+						: badge('Leaving ' + new Date(item.deleteAt).toLocaleDateString(), 'bg-red-900 text-red-200');
+				} else if (item.requested) {
+					action = badge('Already requested', 'bg-yellow-900 text-yellow-200');
+				} else {
+					action = '<button type="button" class="btn-danger text-sm w-full" data-request-delete="' + esc(item.jellyfinId) + '" data-title="' + esc(item.title) + '">Request deletion</button>';
 				}
-				status.textContent = 'Searching…';
+				const facts = [];
+				if (item.addedAt) facts.push('Added ' + ago(item.addedAt));
+				facts.push(item.lastPlayed ? 'Watched ' + ago(item.lastPlayed) : 'Never watched');
+				if (item.fileSize) facts.push(size(item.fileSize));
+				const type = item.mediaType === 'tv' ? 'Series' : 'Movie';
+
+				const div = document.createElement('div');
+				div.className = 'bg-gray-800 rounded-lg overflow-hidden flex flex-col';
+				div.innerHTML =
+					'<div class="relative aspect-[2/3] bg-gray-700">' +
+						'<img loading="lazy" alt="" class="w-full h-full object-cover" src="/api/library/' + encodeURIComponent(item.jellyfinId) + '/image" onerror="this.remove()"/>' +
+					'</div>' +
+					'<div class="p-3 flex-1 flex flex-col gap-1">' +
+						'<p class="text-sm font-semibold text-gray-100 line-clamp-2" title="' + esc(item.title) + '">' + esc(item.title) + '</p>' +
+						'<p class="text-xs text-gray-400">' + (item.year ? esc(item.year) + ' · ' : '') + type + ' · ' + esc(item.libraryName) + '</p>' +
+						'<p class="text-xs text-gray-500">' + facts.map(esc).join('<br/>') + '</p>' +
+						'<div class="mt-auto pt-2">' + action + '</div>' +
+					'</div>';
+				return div;
+			}
+
+			async function loadPage(reset) {
+				const grid = document.getElementById('library-grid');
+				const status = document.getElementById('deletion-search-status');
+				const more = document.getElementById('library-load-more');
+				if (reset) {
+					state.page = 1;
+					state.loaded = 0;
+				}
+				const seq = ++state.seq;
+				status.textContent = 'Loading…';
+				more.classList.add('hidden');
+				const params = new URLSearchParams({ library: state.library, q: state.query, sort: state.sort, page: state.page });
 				try {
-					const data = await fetchJSON('/api/library/search?q=' + encodeURIComponent(query));
-					renderResults(data.results || []);
+					const data = await fetchJSON('/api/library/items?' + params);
+					if (seq !== state.seq) return; // a newer request is in flight
+					const page = data.page;
+					renderPills(page.libraries || []);
+					if (reset) grid.innerHTML = '';
+					for (const item of page.items) grid.appendChild(card(item));
+					state.loaded += page.items.length;
+					state.total = page.total;
+					status.textContent = state.total === 0 ? 'Nothing found.' : state.loaded + ' of ' + state.total + ' titles';
+					if (state.loaded < state.total) more.classList.remove('hidden');
 				} catch (error) {
-					status.textContent = 'Search failed: ' + error.message;
+					if (seq === state.seq) status.textContent = 'Failed to load the library: ' + error.message;
 				}
 			}
 
@@ -123,8 +193,7 @@ templ DeletionRequestTab() {
 
 			async function requestDeletion(button) {
 				const jellyfinId = button.getAttribute('data-request-delete');
-				const title = button.closest('li').querySelector('p').textContent;
-				if (!confirm('Request the deletion of "' + title + '"?')) return;
+				if (!confirm('Request the deletion of "' + button.getAttribute('data-title') + '"?')) return;
 				button.disabled = true;
 				button.textContent = 'Submitting…';
 				try {
@@ -142,12 +211,30 @@ templ DeletionRequestTab() {
 			document.addEventListener('DOMContentLoaded', function() {
 				const input = document.getElementById('deletion-search-input');
 				if (!input) return;
-				const debounced = window.debounce(() => search(input.value), 300);
-				input.addEventListener('input', debounced);
-				document.getElementById('deletion-search-results').addEventListener('click', function(e) {
+				input.addEventListener('input', window.debounce(() => {
+					state.query = input.value.trim();
+					loadPage(true);
+				}, 300));
+				document.getElementById('library-sort').addEventListener('change', function() {
+					state.sort = this.value;
+					loadPage(true);
+				});
+				document.getElementById('library-pills').addEventListener('click', function(e) {
+					const pill = e.target.closest('.library-pill');
+					if (!pill) return;
+					state.library = pill.getAttribute('data-library');
+					updatePills();
+					loadPage(true);
+				});
+				document.getElementById('library-load-more').addEventListener('click', function() {
+					state.page++;
+					loadPage(false);
+				});
+				document.getElementById('library-grid').addEventListener('click', function(e) {
 					const button = e.target.closest('button[data-request-delete]');
 					if (button && !button.disabled) requestDeletion(button);
 				});
+				loadPage(true);
 				loadMyRequests();
 			});
 		})();

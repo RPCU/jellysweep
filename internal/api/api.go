@@ -115,7 +115,8 @@ func (s *Server) setupRoutes() error {
 	api.GET("/me", h.Me)
 	api.GET("/media", h.GetMediaItems)
 	api.POST("/media/:id/request-keep", h.RequestKeepMedia)
-	api.GET("/library/search", h.SearchLibrary)
+	api.GET("/library/items", h.BrowseLibrary)
+	api.GET("/library/:jellyfinId/image", h.LibraryImage)
 	api.POST("/library/:jellyfinId/request-delete", h.RequestDeletion)
 	api.GET("/deletion-requests", h.GetMyDeletionRequests)
 

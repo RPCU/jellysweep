@@ -1,6 +1,8 @@
 package api_test
 
 import (
+	"image"
+	"image/png"
 	"net/http"
 	"strings"
 	"testing"
@@ -28,7 +30,7 @@ func (f *fixture) withLibrary(titles ...string) {
 		var items []jellyfinAPI.BaseItemDto
 		for _, title := range titles {
 			id := "jf-" + title
-			if (query != "" && strings.Contains(strings.ToLower(title), query)) || ids == id {
+			if ids == id || (ids == "" && strings.Contains(strings.ToLower(title), query)) {
 				item := jellyfinAPI.NewBaseItemDto()
 				item.SetId(id)
 				item.SetName(title)
@@ -39,6 +41,7 @@ func (f *fixture) withLibrary(titles ...string) {
 		}
 		result := jellyfinAPI.NewBaseItemDtoQueryResult()
 		result.SetItems(items)
+		result.SetTotalRecordCount(int32(len(items)))
 		httptestutil.WriteJSON(f.t, w, result)
 	})
 }
@@ -49,12 +52,15 @@ func TestDeletionRequestFlowOverRealRoutes(t *testing.T) {
 	alice := f.loggedIn("alice")
 	admin := f.loggedIn("admin")
 
-	resp, _ := alice.get("/api/library/search?q=o")
-	require.Equal(t, http.StatusBadRequest, resp.StatusCode, "one-letter searches are refused")
-
-	resp, body := alice.get("/api/library/search?q=old")
+	resp, body := alice.get("/api/library/items")
 	require.Equal(t, http.StatusOK, resp.StatusCode)
-	results := body["results"].([]any)
+	page := body["page"].(map[string]any)
+	require.Len(t, page["items"], 2, "browsing without a search lists the library")
+	require.Equal(t, []any{"Movies"}, page["libraries"])
+
+	resp, body = alice.get("/api/library/items?q=old&library=Movies&sort=title")
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	results := body["page"].(map[string]any)["items"].([]any)
 	require.Len(t, results, 1)
 	result := results[0].(map[string]any)
 	require.Equal(t, "jf-Old Movie", result["jellyfinId"])
@@ -101,6 +107,18 @@ func TestDeletionRequestFlowOverRealRoutes(t *testing.T) {
 	resp, body = admin.postJSON("/api/library/jf-Other%20Film/request-delete", nil)
 	require.Equal(t, http.StatusOK, resp.StatusCode, body)
 	require.Equal(t, true, body["autoApproved"])
+
+	// Posters come from Jellyfin through the image cache; only Jellyfin IDs are accepted.
+	resp, _ = alice.get("/api/library/not-a-jellyfin-id/image")
+	require.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	const posterID = "0123456789abcdef0123456789abcdef"
+	f.jellyfin.Handle("GET /Items/"+posterID+"/Images/Primary", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "image/png")
+		require.NoError(t, png.Encode(w, image.NewRGBA(image.Rect(0, 0, 4, 6))))
+	})
+	resp, _ = alice.get("/api/library/" + posterID + "/image")
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.Contains(t, resp.Header.Get("Content-Type"), "image/")
 
 	// Both pages render the new UI.
 	_, html := alice.getHTML("/")
