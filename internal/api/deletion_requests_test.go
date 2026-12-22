@@ -24,6 +24,12 @@ func (f *fixture) withLibrary(titles ...string) {
 		result.SetItems([]jellyfinAPI.BaseItemDto{*folder})
 		httptestutil.WriteJSON(f.t, w, result)
 	})
+	f.jellyfin.Handle("GET /Items/{id}/Ancestors", func(w http.ResponseWriter, _ *http.Request) {
+		folder := jellyfinAPI.NewBaseItemDto()
+		folder.SetId("lib-movies")
+		folder.SetName("Movies")
+		httptestutil.WriteJSON(f.t, w, []jellyfinAPI.BaseItemDto{*folder})
+	})
 	f.jellyfin.Handle("GET /Items", func(w http.ResponseWriter, r *http.Request) {
 		query := strings.ToLower(r.URL.Query().Get("searchTerm"))
 		ids := r.URL.Query().Get("ids")

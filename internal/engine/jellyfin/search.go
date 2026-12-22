@@ -71,24 +71,43 @@ func (c *Client) BrowseItems(ctx context.Context, opts BrowseOptions) ([]arr.Jel
 }
 
 // GetLibraryItem returns a movie or series by its Jellyfin ID, or nil if it is
-// not in an enabled library.
+// not in an enabled library. Jellyfin ignores ParentId when Ids is set, so the
+// library is found through the item's ancestors.
 func (c *Client) GetLibraryItem(ctx context.Context, itemID string) (*arr.JellyfinItem, error) {
 	folders, err := c.enabledFolders(ctx, "")
 	if err != nil {
 		return nil, err
 	}
+	libraries := make(map[string]string, len(folders)) // folder ID -> name
 	for _, folder := range folders {
-		items, _, err := c.queryLibrary(ctx, folder, func(req jellyfin.ApiGetItemsRequest) jellyfin.ApiGetItemsRequest {
-			return req.Ids([]string{itemID}).Limit(1)
-		})
-		if err != nil {
-			return nil, err
-		}
-		if len(items) > 0 {
-			return &items[0], nil
+		libraries[folder.GetId()] = folder.GetName()
+	}
+
+	itemsResp, resp, err := c.jellyfin.LibraryAPI.GetItems(ctx).
+		Ids([]string{itemID}).
+		Recursive(true).
+		EnableImages(false).
+		IncludeItemTypes([]jellyfin.BaseItemKind{jellyfin.BASEITEMKIND_MOVIE, jellyfin.BASEITEMKIND_SERIES}).
+		Execute()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get item %s: %w", itemID, err)
+	}
+	_ = resp.Body.Close()
+	if len(itemsResp.GetItems()) == 0 {
+		return nil, nil
+	}
+
+	ancestors, resp, err := c.jellyfin.LibraryAPI.GetAncestors(ctx, itemID).Execute()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get ancestors of item %s: %w", itemID, err)
+	}
+	_ = resp.Body.Close()
+	for _, ancestor := range ancestors {
+		if name, ok := libraries[ancestor.GetId()]; ok {
+			return &arr.JellyfinItem{BaseItemDto: itemsResp.GetItems()[0], ParentLibraryName: name}, nil
 		}
 	}
-	return nil, nil
+	return nil, nil // not in an enabled library
 }
 
 // enabledFolders returns the Jellyfin libraries enabled in the config,
