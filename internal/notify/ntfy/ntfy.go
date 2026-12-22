@@ -135,6 +135,28 @@ func (c *Client) SendKeepRequest(ctx context.Context, mediaTitle, mediaType, use
 	return c.SendMessage(ctx, msg)
 }
 
+// SendDeletionRequest sends a notification about a new deletion request.
+func (c *Client) SendDeletionRequest(ctx context.Context, mediaTitle, mediaType, username string) error {
+	emoji := "📺" //nolint:goconst
+	if mediaType == "movie" {
+		emoji = "🎬" //nolint:goconst
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "🗑️ **User:** %s\n", username)
+	fmt.Fprintf(&b, "📋 **Type:** %s\n", mediaType)
+	fmt.Fprintf(&b, "🎯 **Title:** %s\n\n", mediaTitle)
+	b.WriteString("⚠️ Please review this deletion request in the admin panel.")
+
+	msg := Message{
+		Title:    fmt.Sprintf("%s Deletion Request", emoji),
+		Message:  b.String(),
+		Priority: 3,
+		Tags:     []string{"wastebasket", "jellysweep", "deletion-request"},
+	}
+
+	return c.SendMessage(ctx, msg)
+}
+
 // MediaItem represents a media item for notifications.
 type MediaItem struct {
 	Title string

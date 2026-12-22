@@ -36,6 +36,9 @@ type Media struct {
 	EstimatedDeleteAt time.Time
 	ProtectedUntil    *time.Time
 	Unkeepable        bool
+	// UserRequested marks items queued because a user asked for their deletion.
+	// They are not dequeued when streamed or tagged with an exclude tag.
+	UserRequested bool `gorm:"not null;default:false"`
 	// Reason why this item was deleted from the database.
 	DBDeleteReason          DBDeleteReason
 	DiskUsageDeletePolicies []DiskUsageDeletePolicy `gorm:"constraint:OnDelete:CASCADE;"`

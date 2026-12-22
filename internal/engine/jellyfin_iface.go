@@ -12,6 +12,8 @@ import (
 // jellyfinClient is the subset of *jellyfin.Client used by the engine.
 type jellyfinClient interface {
 	GetJellyfinItems(ctx context.Context) ([]arr.JellyfinItem, error)
+	SearchItems(ctx context.Context, query string, limit int32) ([]arr.JellyfinItem, error)
+	GetLibraryItem(ctx context.Context, itemID string) (*arr.JellyfinItem, error)
 	RemoveItemWithCleanupMode(ctx context.Context, itemID, title string, itemType jellyfinAPI.BaseItemKind, cleanupMode config.CleanupMode, keepCount int) error
 	FindCollectionByName(ctx context.Context, name string) (string, error)
 	GetCollectionItems(ctx context.Context, collectionID string) (map[string]bool, error)

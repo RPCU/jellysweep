@@ -279,6 +279,9 @@ func (e *Engine) runCleanupJob(ctx context.Context) (err error) {
 
 	e.removeItemsWithExcludedTags(ctx, mediaItems)
 
+	// Before the filters run, so the database filter skips requested items.
+	e.queueRequestedDeletions(ctx, mediaItems)
+
 	if err = e.markForDeletion(ctx, mediaItems); err != nil {
 		log.Error("An error occurred while marking media for deletion")
 	}
@@ -354,6 +357,10 @@ func (e *Engine) removeRecentlyPlayedItems(ctx context.Context) {
 	}
 
 	for _, item := range mediaItems {
+		if item.UserRequested {
+			// A user asked for its deletion; watching it does not change that.
+			continue
+		}
 		lastPlayed, err := e.stats.GetItemLastPlayed(ctx, item.JellyfinID)
 		if err != nil {
 			log.Error("Failed to get last played time for item", "title", item.Title, "jellyfinID", item.JellyfinID, "error", err)
@@ -460,6 +467,10 @@ func (e *Engine) removeItemsWithExcludedTags(ctx context.Context, mediaItems []a
 	}
 
 	for _, dbItem := range dbItems {
+		if dbItem.UserRequested {
+			// Deletion was requested and approved; tags do not override it.
+			continue
+		}
 		tagNames, found := freshTags[dbItem.JellyfinID]
 		if !found {
 			continue

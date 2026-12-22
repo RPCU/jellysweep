@@ -40,6 +40,8 @@ const (
 	HistoryEventNotFoundAnymore HistoryEventType = "not_found_anymore"
 	// HistoryEventExcludedByTag indicates a media item was removed from the queue because an exclude tag was added in Sonarr/Radarr.
 	HistoryEventExcludedByTag HistoryEventType = "excluded_by_tag"
+	// HistoryEventDeletionRequested indicates a media item was queued for deletion because a user requested it.
+	HistoryEventDeletionRequested HistoryEventType = "deletion_requested"
 )
 
 // HistoryEvent represents a historical event for a media item.

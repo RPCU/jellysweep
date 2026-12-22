@@ -115,6 +115,9 @@ func (s *Server) setupRoutes() error {
 	api.GET("/me", h.Me)
 	api.GET("/media", h.GetMediaItems)
 	api.POST("/media/:id/request-keep", h.RequestKeepMedia)
+	api.GET("/library/search", h.SearchLibrary)
+	api.POST("/library/:jellyfinId/request-delete", h.RequestDeletion)
+	api.GET("/deletion-requests", h.GetMyDeletionRequests)
 
 	// Image cache route
 	api.GET("/images/cache", h.ImageCache)
@@ -151,6 +154,9 @@ func (s *Server) setupAdminRoutes() {
 	adminAPI := adminGroup.Group("/api")
 	adminAPI.POST("/keep-requests/:id/accept", h.AcceptKeepRequest)
 	adminAPI.POST("/keep-requests/:id/decline", h.DeclineKeepRequest)
+	adminAPI.GET("/deletion-requests", h.GetDeletionRequests)
+	adminAPI.POST("/deletion-requests/:id/accept", h.AcceptDeletionRequest)
+	adminAPI.POST("/deletion-requests/:id/decline", h.DeclineDeletionRequest)
 	adminAPI.POST("/media/:id/keep", h.MarkMediaAsProtected)
 	adminAPI.POST("/media/:id/delete", h.MarkMediaAsUnkeepable)
 	adminAPI.POST("/media/:id/keep-forever", h.MarkMediaAsKeepForever)

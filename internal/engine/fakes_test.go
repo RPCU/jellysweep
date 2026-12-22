@@ -10,6 +10,7 @@ package engine
 import (
 	"context"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -182,6 +183,29 @@ func (f *fakeJellyfin) GetJellyfinItems(context.Context) ([]arr.JellyfinItem, er
 		return nil, f.getErr
 	}
 	return slices.Clone(f.items), nil
+}
+
+func (f *fakeJellyfin) SearchItems(_ context.Context, query string, limit int32) ([]arr.JellyfinItem, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var result []arr.JellyfinItem
+	for _, item := range f.items {
+		if strings.Contains(strings.ToLower(item.GetName()), strings.ToLower(query)) && int32(len(result)) < limit {
+			result = append(result, item)
+		}
+	}
+	return result, nil
+}
+
+func (f *fakeJellyfin) GetLibraryItem(_ context.Context, itemID string) (*arr.JellyfinItem, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, item := range f.items {
+		if item.GetId() == itemID {
+			return &item, nil
+		}
+	}
+	return nil, nil
 }
 
 func (f *fakeJellyfin) RemoveItemWithCleanupMode(_ context.Context, itemID, _ string, _ jellyfinAPI.BaseItemKind, _ config.CleanupMode, _ int) error {

@@ -14,7 +14,7 @@ templ AdminPanel(user *models.User, requestedMedia []models.AdminMediaItem, medi
 				<div>
 					<h1 class="text-3xl font-bold text-gray-100">Admin Panel</h1>
 					<p class="mt-1 text-sm text-gray-400">
-						Manage keep requests and media content
+						Manage keep and deletion requests and media content
 					</p>
 				</div>
 				<div class="mt-4 sm:mt-0">
@@ -85,6 +85,7 @@ templ AdminTabs(requestedMedia []models.AdminMediaItem, mediaItems []models.Admi
 }
 
 templ ApprovalQueueTab(requestedMedia []models.AdminMediaItem) {
+	@components.AdminDeletionRequests()
 	if len(requestedMedia) == 0 {
 		@AdminEmptyState()
 	} else {

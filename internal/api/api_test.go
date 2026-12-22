@@ -37,11 +37,12 @@ const (
 )
 
 type fixture struct {
-	t      *testing.T
-	server *httptest.Server
-	db     *database.Client
-	gdb    *gorm.DB
-	cfg    *config.Config
+	t        *testing.T
+	server   *httptest.Server
+	jellyfin *httptestutil.Server
+	db       *database.Client
+	gdb      *gorm.DB
+	cfg      *config.Config
 }
 
 type fixtureOpt func(*config.Config)
@@ -108,7 +109,7 @@ func newFixture(t *testing.T, opts ...fixtureOpt) *fixture {
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
 
-	return &fixture{t: t, server: server, db: db, gdb: gdb, cfg: cfg}
+	return &fixture{t: t, server: server, jellyfin: jellyfin, db: db, gdb: gdb, cfg: cfg}
 }
 
 // breakDB closes the underlying database connection so every subsequent
