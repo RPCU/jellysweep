@@ -24,11 +24,11 @@ func (f *fixture) withLibrary(titles ...string) {
 		result.SetItems([]jellyfinAPI.BaseItemDto{*folder})
 		httptestutil.WriteJSON(f.t, w, result)
 	})
-	f.jellyfin.Handle("GET /Items/{id}/Ancestors", func(w http.ResponseWriter, _ *http.Request) {
-		folder := jellyfinAPI.NewBaseItemDto()
-		folder.SetId("lib-movies")
+	f.jellyfin.Handle("GET /Library/VirtualFolders", func(w http.ResponseWriter, _ *http.Request) {
+		folder := jellyfinAPI.NewVirtualFolderInfo()
 		folder.SetName("Movies")
-		httptestutil.WriteJSON(f.t, w, []jellyfinAPI.BaseItemDto{*folder})
+		folder.SetLocations([]string{"/movies"})
+		httptestutil.WriteJSON(f.t, w, []jellyfinAPI.VirtualFolderInfo{*folder})
 	})
 	f.jellyfin.Handle("GET /Items", func(w http.ResponseWriter, r *http.Request) {
 		query := strings.ToLower(r.URL.Query().Get("searchTerm"))
@@ -42,6 +42,7 @@ func (f *fixture) withLibrary(titles ...string) {
 				item.SetName(title)
 				item.SetType(jellyfinAPI.BASEITEMKIND_MOVIE)
 				item.SetProductionYear(2001)
+				item.SetPath("/movies/" + title + ".mkv")
 				items = append(items, *item)
 			}
 		}

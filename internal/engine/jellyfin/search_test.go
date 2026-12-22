@@ -4,47 +4,46 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/jon4hz/jellysweep/internal/httptestutil"
 	jellyfinAPI "github.com/sj14/jellyfin-go/api"
 	"github.com/stretchr/testify/require"
+
+	"github.com/jon4hz/jellysweep/internal/httptestutil"
 )
 
-func serveFolders(t *testing.T, server *httptestutil.Server) {
-	server.Handle("GET /Library/MediaFolders", func(w http.ResponseWriter, _ *http.Request) {
-		httptestutil.WriteJSON(t, w, queryResult([]jellyfinAPI.BaseItemDto{
-			item("lib-tv", "TV", jellyfinAPI.BASEITEMKIND_COLLECTION_FOLDER),
-			item("lib-movies", "Movies", jellyfinAPI.BASEITEMKIND_COLLECTION_FOLDER),
-			item("lib-music", "Music", jellyfinAPI.BASEITEMKIND_COLLECTION_FOLDER),
-		}, 3))
-	})
+func virtualFolder(name string, locations ...string) jellyfinAPI.VirtualFolderInfo {
+	folder := jellyfinAPI.NewVirtualFolderInfo()
+	folder.SetName(name)
+	folder.SetLocations(locations)
+	return *folder
 }
 
-// Jellyfin ignores ParentId when Ids is set: the library must come from the
-// item's ancestors, not from the first library queried.
-func TestGetLibraryItemResolvesLibraryFromAncestors(t *testing.T) {
+// Jellyfin ignores ParentId when Ids is set and an item's ancestors do not
+// include its library: the library must come from the item's path.
+func TestGetLibraryItemResolvesLibraryFromPath(t *testing.T) {
 	client, server := newTestClient(t)
-	serveFolders(t, server)
+	server.Handle("GET /Library/VirtualFolders", func(w http.ResponseWriter, _ *http.Request) {
+		httptestutil.WriteJSON(t, w, []jellyfinAPI.VirtualFolderInfo{
+			virtualFolder("TV", "/media/tvshows"),
+			virtualFolder("Movies", "/media/movies/"),
+			virtualFolder("Music", "/media/music"),
+		})
+	})
 	server.Handle("GET /Items", func(w http.ResponseWriter, r *http.Request) {
 		var items []jellyfinAPI.BaseItemDto
+		add := func(id, name, path string) {
+			dto := item(id, name, jellyfinAPI.BASEITEMKIND_MOVIE)
+			dto.SetPath(path)
+			items = append(items, dto)
+		}
 		switch r.URL.Query().Get("ids") {
 		case "movie-1":
-			items = append(items, item("movie-1", "Ferrari", jellyfinAPI.BASEITEMKIND_MOVIE))
+			add("movie-1", "Ferrari", "/media/movies/Ferrari (2023)/Ferrari.mkv")
+		case "movie-2":
+			add("movie-2", "Prefix Trap", "/media/movies-old/Trap.mkv")
 		case "song-1":
-			items = append(items, item("song-1", "Song", jellyfinAPI.BASEITEMKIND_MOVIE))
+			add("song-1", "Song", "/media/music/song.flac")
 		}
 		httptestutil.WriteJSON(t, w, queryResult(items, int32(len(items))))
-	})
-	server.Handle("GET /Items/movie-1/Ancestors", func(w http.ResponseWriter, _ *http.Request) {
-		httptestutil.WriteJSON(t, w, []jellyfinAPI.BaseItemDto{
-			item("folder-f", "F", jellyfinAPI.BASEITEMKIND_FOLDER),
-			item("lib-movies", "Movies", jellyfinAPI.BASEITEMKIND_COLLECTION_FOLDER),
-			item("root", "root", jellyfinAPI.BASEITEMKIND_AGGREGATE_FOLDER),
-		})
-	})
-	server.Handle("GET /Items/song-1/Ancestors", func(w http.ResponseWriter, _ *http.Request) {
-		httptestutil.WriteJSON(t, w, []jellyfinAPI.BaseItemDto{
-			item("lib-music", "Music", jellyfinAPI.BASEITEMKIND_COLLECTION_FOLDER),
-		})
 	})
 
 	got, err := client.GetLibraryItem(t.Context(), "movie-1")
@@ -52,6 +51,10 @@ func TestGetLibraryItemResolvesLibraryFromAncestors(t *testing.T) {
 	require.NotNil(t, got)
 	require.Equal(t, "Movies", got.ParentLibraryName)
 	require.Equal(t, "Ferrari", got.GetName())
+
+	got, err = client.GetLibraryItem(t.Context(), "movie-2")
+	require.NoError(t, err)
+	require.Nil(t, got, "a sibling folder sharing a name prefix is not the library")
 
 	got, err = client.GetLibraryItem(t.Context(), "song-1")
 	require.NoError(t, err)

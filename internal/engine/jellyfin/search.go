@@ -71,22 +71,21 @@ func (c *Client) BrowseItems(ctx context.Context, opts BrowseOptions) ([]arr.Jel
 }
 
 // GetLibraryItem returns a movie or series by its Jellyfin ID, or nil if it is
-// not in an enabled library. Jellyfin ignores ParentId when Ids is set, so the
-// library is found through the item's ancestors.
+// not in an enabled library. Jellyfin ignores ParentId when Ids is set, and an
+// item's ancestors do not include its library, so the library is the enabled
+// one whose folder locations contain the item's path.
 func (c *Client) GetLibraryItem(ctx context.Context, itemID string) (*arr.JellyfinItem, error) {
-	folders, err := c.enabledFolders(ctx, "")
+	virtualFolders, resp, err := c.jellyfin.LibraryStructureAPI.GetVirtualFolders(ctx).Execute()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to get libraries: %w", err)
 	}
-	libraries := make(map[string]string, len(folders)) // folder ID -> name
-	for _, folder := range folders {
-		libraries[folder.GetId()] = folder.GetName()
-	}
+	_ = resp.Body.Close()
 
 	itemsResp, resp, err := c.jellyfin.LibraryAPI.GetItems(ctx).
 		Ids([]string{itemID}).
 		Recursive(true).
 		EnableImages(false).
+		Fields([]jellyfin.ItemFields{jellyfin.ITEMFIELDS_PATH}).
 		IncludeItemTypes([]jellyfin.BaseItemKind{jellyfin.BASEITEMKIND_MOVIE, jellyfin.BASEITEMKIND_SERIES}).
 		Execute()
 	if err != nil {
@@ -96,18 +95,37 @@ func (c *Client) GetLibraryItem(ctx context.Context, itemID string) (*arr.Jellyf
 	if len(itemsResp.GetItems()) == 0 {
 		return nil, nil
 	}
+	item := itemsResp.GetItems()[0]
 
-	ancestors, resp, err := c.jellyfin.LibraryAPI.GetAncestors(ctx, itemID).Execute()
-	if err != nil {
-		return nil, fmt.Errorf("failed to get ancestors of item %s: %w", itemID, err)
+	library := libraryForPath(virtualFolders, item.GetPath(), func(name string) bool {
+		cfg := c.cfg.GetLibraryConfig(name)
+		return cfg != nil && cfg.Enabled
+	})
+	if library == "" {
+		return nil, nil // not in an enabled library
 	}
-	_ = resp.Body.Close()
-	for _, ancestor := range ancestors {
-		if name, ok := libraries[ancestor.GetId()]; ok {
-			return &arr.JellyfinItem{BaseItemDto: itemsResp.GetItems()[0], ParentLibraryName: name}, nil
+	return &arr.JellyfinItem{BaseItemDto: item, ParentLibraryName: library}, nil
+}
+
+// libraryForPath returns the enabled library with the longest folder location
+// containing path, or "".
+func libraryForPath(folders []jellyfin.VirtualFolderInfo, path string, enabled func(string) bool) string {
+	if path == "" {
+		return ""
+	}
+	best, bestLen := "", 0
+	for _, folder := range folders {
+		if !enabled(folder.GetName()) {
+			continue
+		}
+		for _, location := range folder.GetLocations() {
+			prefix := strings.TrimRight(location, "/") + "/"
+			if (strings.HasPrefix(path, prefix) || path == strings.TrimSuffix(prefix, "/")) && len(prefix) > bestLen {
+				best, bestLen = folder.GetName(), len(prefix)
+			}
 		}
 	}
-	return nil, nil // not in an enabled library
+	return best
 }
 
 // enabledFolders returns the Jellyfin libraries enabled in the config,
