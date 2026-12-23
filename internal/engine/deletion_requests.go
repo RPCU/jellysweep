@@ -40,7 +40,7 @@ const libraryPageSize = 24
 type LibraryQuery struct {
 	Library string // empty = every enabled library
 	Query   string // optional title search
-	Sort    string // oldest (default), newest, title, year
+	Sort    string // oldest (default), newest, title, year, size (largest first)
 	Page    int    // 1-based
 }
 
@@ -63,7 +63,7 @@ type LibraryItem struct {
 	AddedAt     *time.Time         `json:"addedAt,omitempty"`
 	// LastPlayed is the last stream according to the stats backend.
 	LastPlayed *time.Time `json:"lastPlayed,omitempty"`
-	// FileSize is only known for movies.
+	// FileSize is the size on disk (from Radarr/Sonarr, else Jellyfin for movies).
 	FileSize int64 `json:"fileSize,omitempty"`
 	// Scheduled is set when the item is already in the deletion queue.
 	Scheduled bool       `json:"scheduled"`
@@ -96,15 +96,36 @@ func (e *Engine) EnabledLibraries() []string {
 // libraries, with their queue/request state and last stream.
 func (e *Engine) BrowseLibrary(ctx context.Context, q LibraryQuery) (*LibraryPage, error) {
 	page := max(q.Page, 1)
-	items, total, err := e.jellyfin.BrowseItems(ctx, jellyfin.BrowseOptions{
-		Library: q.Library,
-		Query:   strings.TrimSpace(q.Query),
-		Sort:    q.Sort,
-		Offset:  int32((page - 1) * libraryPageSize), //nolint:gosec // bounded by the page size
-		Limit:   libraryPageSize,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("failed to browse jellyfin: %w", err)
+	var (
+		items []arr.JellyfinItem
+		total int
+		sizes map[string]int64
+	)
+	if q.Sort == jellyfin.BrowseSortSize {
+		var err error
+		items, total, sizes, err = e.browseBySize(ctx, q, page)
+		if err != nil {
+			return nil, err
+		}
+	} else {
+		got, count, err := e.jellyfin.BrowseItems(ctx, jellyfin.BrowseOptions{
+			Library: q.Library,
+			Query:   strings.TrimSpace(q.Query),
+			Sort:    q.Sort,
+			Offset:  int32((page - 1) * libraryPageSize), //nolint:gosec // bounded by the page size
+			Limit:   libraryPageSize,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("failed to browse jellyfin: %w", err)
+		}
+		items, total = got, int(count)
+		// Sizes are a nice-to-have on the other sorts: series only have one
+		// through the arrs.
+		if _, s, err := e.librarySizes(ctx); err != nil {
+			log.Debug("Library sizes unavailable", "error", err)
+		} else {
+			sizes = s
+		}
 	}
 
 	queued, err := e.liveMediaByJellyfinID(ctx)
@@ -128,7 +149,10 @@ func (e *Engine) BrowseLibrary(ctx context.Context, q LibraryQuery) (*LibraryPag
 			Year:        item.GetProductionYear(),
 			MediaType:   mediaTypeFromKind(item.GetType()),
 			LibraryName: item.ParentLibraryName,
-			FileSize:    jellyfin.ItemFileSize(item),
+			FileSize:    sizes[item.GetId()],
+		}
+		if li.FileSize == 0 {
+			li.FileSize = jellyfin.ItemFileSize(item)
 		}
 		if added := item.GetDateCreated(); !added.IsZero() {
 			li.AddedAt = &added
@@ -149,7 +173,7 @@ func (e *Engine) BrowseLibrary(ctx context.Context, q LibraryQuery) (*LibraryPag
 
 	return &LibraryPage{
 		Items:     result,
-		Total:     int(total),
+		Total:     total,
 		Page:      page,
 		PageSize:  libraryPageSize,
 		Libraries: e.EnabledLibraries(),

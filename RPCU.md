@@ -11,7 +11,8 @@ the atlas production cluster (`clusters/production/jellysweep/`) as
 jellysweep has not picked it up. The browser shows posters (from Jellyfin,
 through the image cache), the date added, the last stream (stats backend) and
 the size of movies, filtered by library, searchable, and sorted by date added,
-title or year.
+title, year or size on disk (largest first; sizes from Radarr/Sonarr, so
+series have one too, cached 5 min).
 
 - Requests wait for an admin in the admin panel (Approval Queue tab, "Deletion
   requests"). Requests from admins are approved right away.
@@ -38,7 +39,7 @@ Code: `internal/engine/deletion_requests.go`,
 `internal/engine/jellyfin/search.go`,
 `web/templates/components/deletion-requests.templ`.
 
-API (session auth): `GET /api/library/items?library=&q=&sort=oldest|newest|title|year&page=`,
+API (session auth): `GET /api/library/items?library=&q=&sort=oldest|newest|title|year|size&page=`,
 `GET /api/library/:jellyfinId/image`,
 `POST /api/library/:jellyfinId/request-delete`, `GET /api/deletion-requests`;
 admin: `GET /admin/api/deletion-requests`,

@@ -74,6 +74,9 @@ type Engine struct {
 	imageCache *cache.ImageCache
 	cache      *cache.EngineCache // Cache for engine-specific data
 
+	// sizeIndex caches library sizes on disk for the library browser.
+	sizeIndex librarySizeIndex
+
 	// migrate old tag based items to database
 	initialDBMigration bool
 

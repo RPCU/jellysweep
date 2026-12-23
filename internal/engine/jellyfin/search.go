@@ -16,6 +16,9 @@ const (
 	BrowseSortNewest = "newest" // date added, newest first
 	BrowseSortTitle  = "title"
 	BrowseSortYear   = "year" // release year, oldest first
+	// BrowseSortSize sorts by size on disk, largest first. Jellyfin cannot
+	// sort by size: the engine sorts the whole library itself.
+	BrowseSortSize = "size"
 )
 
 // BrowseOptions selects a page of movies and series from the enabled libraries.

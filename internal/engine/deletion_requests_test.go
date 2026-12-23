@@ -9,6 +9,7 @@ import (
 
 	"github.com/jon4hz/jellysweep/internal/config"
 	"github.com/jon4hz/jellysweep/internal/database"
+	"github.com/jon4hz/jellysweep/internal/engine/arr"
 	"github.com/jon4hz/jellysweep/internal/notify/discord"
 	"github.com/stretchr/testify/require"
 )
@@ -230,6 +231,56 @@ func TestBrowseLibrary(t *testing.T) {
 
 	// Paging past the end returns no items but keeps the total.
 	page, err = h.e.BrowseLibrary(t.Context(), LibraryQuery{Page: 2})
+	require.NoError(t, err)
+	require.Empty(t, page.Items)
+	require.Equal(t, 4, page.Total)
+}
+
+func withMovieSize(bytes int64) mediaOpt {
+	return func(item *arr.MediaItem) { item.MovieResource.SetSizeOnDisk(bytes) }
+}
+
+func withSeriesSize(bytes int64) mediaOpt {
+	return func(item *arr.MediaItem) {
+		stats := item.SeriesResource.GetStatistics()
+		stats.SetSizeOnDisk(bytes)
+		item.SeriesResource.SetStatistics(stats)
+	}
+}
+
+// Sorting by size orders every library by size on disk, largest first, with
+// series sizes from Sonarr, and pages, filters and searches like the others.
+func TestBrowseLibraryBySize(t *testing.T) {
+	h := newHarness(t)
+	small := h.addMovie("Small Movie", withMovieSize(1<<30))
+	big := h.addMovie("Big Movie", withMovieSize(40<<30))
+	show := h.addSeries("Medium Show", withSeriesSize(12<<30))
+	h.addJellyfinItem("jf-unmanaged", "Zed Unmanaged", "Movies") // no arr, no size
+
+	page, err := h.e.BrowseLibrary(t.Context(), LibraryQuery{Sort: "size"})
+	require.NoError(t, err)
+	require.Equal(t, 4, page.Total)
+	ids := make([]string, len(page.Items))
+	for i, item := range page.Items {
+		ids[i] = item.JellyfinID
+	}
+	require.Equal(t, []string{big.jellyfinID, show.jellyfinID, small.jellyfinID, "jf-unmanaged"}, ids)
+	require.Equal(t, int64(12<<30), page.Items[1].FileSize)
+
+	// Library filter and search.
+	page, err = h.e.BrowseLibrary(t.Context(), LibraryQuery{Sort: "size", Library: "Movies", Query: "movie"})
+	require.NoError(t, err)
+	require.Equal(t, 2, page.Total)
+	require.Equal(t, big.jellyfinID, page.Items[0].JellyfinID)
+
+	// Other sorts carry series sizes too.
+	page, err = h.e.BrowseLibrary(t.Context(), LibraryQuery{Library: "TV"})
+	require.NoError(t, err)
+	require.Len(t, page.Items, 1)
+	require.Equal(t, int64(12<<30), page.Items[0].FileSize)
+
+	// Past the end: no items, same total.
+	page, err = h.e.BrowseLibrary(t.Context(), LibraryQuery{Sort: "size", Page: 2})
 	require.NoError(t, err)
 	require.Empty(t, page.Items)
 	require.Equal(t, 4, page.Total)
