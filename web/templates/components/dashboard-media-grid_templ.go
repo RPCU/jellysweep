@@ -174,8 +174,8 @@ func DashboardFilters(mediaItems []models.UserMediaItem) templ.Component {
 
 func DashboardMediaGridScript() templ.ComponentScript {
 	return templ.ComponentScript{
-		Name: `__templ_DashboardMediaGridScript_b5d1`,
-		Function: `function __templ_DashboardMediaGridScript_b5d1(){class DashboardMediaGridManager extends MediaGridManager {
+		Name: `__templ_DashboardMediaGridScript_9043`,
+		Function: `function __templ_DashboardMediaGridScript_9043(){class DashboardMediaGridManager extends MediaGridManager {
 		constructor(containerId, options = {}) {
 			super(containerId, options);
 		}
@@ -272,9 +272,12 @@ func DashboardMediaGridScript() templ.ComponentScript {
 			} else if (item.hasRequested) {
 				action = '<p class="text-sm text-yellow-200">Keep requested, waiting for an admin.</p>';
 			} else {
-				action = ` + "`" + `<button id="keep-btn-${this.escapeHtml(item.id)}" data-media-id="${this.escapeHtml(item.id)}" aria-label="Keep ${title}"
+				action = ` + "`" + `<div class="flex flex-wrap gap-2"><button id="keep-btn-${this.escapeHtml(item.id)}" data-media-id="${this.escapeHtml(item.id)}" aria-label="Keep ${title}"
 					title="${item.keepDays ? ` + "`" + `Protects it for ${item.keepDays} days` + "`" + ` : 'Protects it from deletion'}"
-					class="w-full flex items-center justify-center btn-primary">${partial ? 'Keep all of it' : 'Keep'}</button>` + "`" + `;
+					class="flex-auto flex items-center justify-center btn-primary">${partial ? 'Keep all of it' : 'Keep'}</button>
+					<button id="forever-btn-${this.escapeHtml(item.id)}" data-media-id="${this.escapeHtml(item.id)}" data-forever="1" aria-label="Forever ${title}"
+					title="Protects it for good. An admin decides."
+					class="flex-auto flex items-center justify-center btn-secondary">Forever</button></div>` + "`" + `;
 			}
 
 			return ` + "`" + `
@@ -457,8 +460,8 @@ func DashboardMediaGridScript() templ.ComponentScript {
 		}
 	});
 }`,
-		Call:       templ.SafeScript(`__templ_DashboardMediaGridScript_b5d1`),
-		CallInline: templ.SafeScriptInline(`__templ_DashboardMediaGridScript_b5d1`),
+		Call:       templ.SafeScript(`__templ_DashboardMediaGridScript_9043`),
+		CallInline: templ.SafeScriptInline(`__templ_DashboardMediaGridScript_9043`),
 	}
 }
 

@@ -187,9 +187,9 @@ func TestGetMediaWithPendingRequest(t *testing.T) {
 	future := time.Now().Add(time.Hour)
 	protectedRequested := createMediaItem(t, db, database.Media{Title: "Protected Requested", ArrID: 3, ProtectedUntil: &future})
 
-	_, err = db.CreateRequest(t.Context(), requested.ID, user.ID)
+	_, err = db.CreateRequest(t.Context(), requested.ID, user.ID, false)
 	require.NoError(t, err)
-	_, err = db.CreateRequest(t.Context(), protectedRequested.ID, user.ID)
+	_, err = db.CreateRequest(t.Context(), protectedRequested.ID, user.ID, false)
 	require.NoError(t, err)
 
 	pending, err := db.GetMediaWithPendingRequest(t.Context())

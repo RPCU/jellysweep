@@ -68,7 +68,7 @@ type MediaDB interface {
 
 // RequestDB defines the interface for request-related database operations.
 type RequestDB interface {
-	CreateRequest(ctx context.Context, mediaID uint, userID uint) (*Request, error)
+	CreateRequest(ctx context.Context, mediaID uint, userID uint, wantsForever bool) (*Request, error)
 	UpdateRequestStatus(ctx context.Context, requestID uint, status RequestStatus) error
 }
 

@@ -116,6 +116,7 @@ type KeepRequest struct {
 	Username     string
 	AutoApproved bool
 	Queued       bool // already in the deletion queue
+	Forever      bool // asked for a protection without an end
 }
 
 // SendKeepRequest posts a message about a new keep request.
@@ -129,8 +130,12 @@ func (c *Client) SendKeepRequest(ctx context.Context, r KeepRequest) error {
 		title = fmt.Sprintf("%s (%d)", r.Title, r.Year)
 	}
 
+	kind := "Keep request"
+	if r.Forever {
+		kind = "Keep forever request"
+	}
 	e := embed{
-		Title: fmt.Sprintf("🛡️ Keep request: %s %s", emoji, title),
+		Title: fmt.Sprintf("🛡️ %s: %s %s", kind, emoji, title),
 		Color: colorPending,
 		Fields: []embedField{
 			{Name: "Requested by", Value: r.Username, Inline: true},

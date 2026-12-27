@@ -31,6 +31,8 @@ type LibraryKeep struct {
 	Status      RequestStatus `gorm:"not null;default:'pending';index"`
 	UserID      uint          `gorm:"not null;index"`
 	User        User
+	// WantsForever is what the user asked for; the admin decides.
+	WantsForever bool `gorm:"not null;default:false"`
 	// ProtectedUntil is set once approved.
 	ProtectedUntil *time.Time
 }

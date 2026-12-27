@@ -407,8 +407,8 @@ func getAdminMediaUniqueTypes(items []models.AdminMediaItem) []models.MediaType 
 
 func AdminKeepRequestGridScript() templ.ComponentScript {
 	return templ.ComponentScript{
-		Name: `__templ_AdminKeepRequestGridScript_8192`,
-		Function: `function __templ_AdminKeepRequestGridScript_8192(){class AdminKeepRequestGridManager extends MediaGridManager {
+		Name: `__templ_AdminKeepRequestGridScript_85da`,
+		Function: `function __templ_AdminKeepRequestGridScript_85da(){class AdminKeepRequestGridManager extends MediaGridManager {
 		constructor(containerId, options = {}) {
 			super(containerId, options);
 		}
@@ -462,6 +462,7 @@ func AdminKeepRequestGridScript() templ.ComponentScript {
 						fileSize: request.FileSize || 0, // Include file size from database.Media
 						cleanupMode: "",
 						keepCount: 0,
+						wantsForever: !!request.Request?.WantsForever,
 						requestUser: request.Request ? request.Request.Username : "" // Username of the requester
 					};
 				});
@@ -558,7 +559,7 @@ func AdminKeepRequestGridScript() templ.ComponentScript {
 										<svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 											<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path>
 										</svg>
-										${this.escapeHtml(item.requestUser)} wants to keep it
+										${this.escapeHtml(item.requestUser)}${item.wantsForever ? ', forever' : ''} wants to keep it
 									</div>
 									` + "`" + ` : ''}
 									<div class="flex items-center text-sm text-red-400">
@@ -631,7 +632,7 @@ func AdminKeepRequestGridScript() templ.ComponentScript {
 										<svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 											<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path>
 										</svg>
-										${this.escapeHtml(item.requestUser)}
+										${this.escapeHtml(item.requestUser)}${item.wantsForever ? ', forever' : ''}
 									</div>
 									` + "`" + ` : ''}
 									<div class="flex items-center text-red-400">
@@ -868,7 +869,8 @@ func AdminKeepRequestGridScript() templ.ComponentScript {
 					keepCount: parseInt(item.keepCount || 0),
 					type: item.MediaType || item.type,
 					year: parseInt(item.Year || item.year || 0),
-					requestUser: item.Request ? item.Request.Username : item.requestUser || ""
+					requestUser: item.Request ? item.Request.Username : item.requestUser || "",
+					wantsForever: item.Request ? !!item.Request.WantsForever : !!item.wantsForever,
 				};
 			});
 
@@ -906,8 +908,8 @@ func AdminKeepRequestGridScript() templ.ComponentScript {
 		}
 	});
 }`,
-		Call:       templ.SafeScript(`__templ_AdminKeepRequestGridScript_8192`),
-		CallInline: templ.SafeScriptInline(`__templ_AdminKeepRequestGridScript_8192`),
+		Call:       templ.SafeScript(`__templ_AdminKeepRequestGridScript_85da`),
+		CallInline: templ.SafeScriptInline(`__templ_AdminKeepRequestGridScript_85da`),
 	}
 }
 

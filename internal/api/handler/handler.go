@@ -135,7 +135,16 @@ func (h *Handler) RequestKeepMedia(c *gin.Context) {
 		return
 	}
 
-	autoApproved, err := h.engine.RequestKeepMedia(c.Request.Context(), mediaID, user.ID, user.Username)
+	var autoApproved bool
+	switch forever := wantsForever(c); {
+	case forever && user.IsAdmin:
+		autoApproved = true
+		err = h.engine.MarkMediaAsKeepForever(c.Request.Context(), mediaID, user.ID)
+	case forever:
+		err = h.engine.RequestKeepMediaForever(c.Request.Context(), mediaID, user.ID, user.Username)
+	default:
+		autoApproved, err = h.engine.RequestKeepMedia(c.Request.Context(), mediaID, user.ID, user.Username)
+	}
 	if err != nil {
 		jsonError(c, http.StatusBadRequest, err.Error())
 		return

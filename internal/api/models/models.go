@@ -73,12 +73,13 @@ type AdminMediaItem struct {
 
 // AdminRequestInfo represents full request information for admins.
 type AdminRequestInfo struct {
-	ID        uint      `json:"ID"`
-	UserID    uint      `json:"UserID"`
-	Username  string    `json:"Username"`
-	Status    string    `json:"Status"`
-	CreatedAt time.Time `json:"CreatedAt"`
-	UpdatedAt time.Time `json:"UpdatedAt"`
+	ID           uint      `json:"ID"`
+	UserID       uint      `json:"UserID"`
+	Username     string    `json:"Username"`
+	Status       string    `json:"Status"`
+	WantsForever bool      `json:"WantsForever"`
+	CreatedAt    time.Time `json:"CreatedAt"`
+	UpdatedAt    time.Time `json:"UpdatedAt"`
 }
 
 // HistoryEventItem represents a history event for display.

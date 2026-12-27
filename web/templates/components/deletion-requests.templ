@@ -12,7 +12,7 @@ templ DeletionRequestTab(isAdmin bool) {
 				if isAdmin {
 					<strong class="text-gray-200">Forever</strong> protects it until you end it.
 				} else {
-					An admin approves both.
+					<strong class="text-gray-200">Forever</strong> asks to protect it for good. An admin decides.
 				}
 				Deleted titles go through the usual waiting period first.
 			</p>
@@ -97,7 +97,7 @@ templ DeletionRequestTab(isAdmin bool) {
 				const year = item.year ? ' (' + item.year + ')' : '';
 				return '<div class="min-w-0">' +
 					'<p class="text-gray-100 font-medium truncate">' + esc(item.title + year) + '</p>' +
-					'<p class="text-xs text-gray-400">' + (item.kind === 'keep' ? 'Keep' : 'Delete') + ' · ' + type + ' · ' + esc(item.libraryName) + '</p>' +
+					'<p class="text-xs text-gray-400">' + (item.kind === 'keep' ? (item.wantsForever ? 'Keep forever' : 'Keep') : 'Delete') + ' · ' + type + ' · ' + esc(item.libraryName) + '</p>' +
 				'</div>';
 			}
 
@@ -138,7 +138,7 @@ templ DeletionRequestTab(isAdmin bool) {
 					if (item.requested) badges.push(badge('Deletion requested', 'bg-yellow-900 text-yellow-200'));
 					if (item.keepRequested) badges.push(badge('Keep requested', 'bg-yellow-900 text-yellow-200'));
 					else if (!item.unkeepable) buttons.push(button('keep', 'Keep', 'btn-secondary'));
-					if (isAdmin) buttons.push(button('forever', 'Forever', 'btn-secondary'));
+					if (isAdmin || (!item.keepRequested && !item.unkeepable)) buttons.push(button('forever', 'Forever', 'btn-secondary'));
 					if (!item.scheduled && !item.requested) buttons.push(button('delete', 'Delete', 'btn-danger'));
 				}
 				const action = (badges.length ? '<div class="flex flex-wrap gap-1">' + badges.join('') + '</div>' : '') +
@@ -239,19 +239,21 @@ templ DeletionRequestTab(isAdmin bool) {
 				try {
 					const id = encodeURIComponent(button.getAttribute('data-id'));
 					const url = {
-						forever: '/admin/api/library/' + id + '/keep-forever',
+						forever: '/api/library/' + id + '/request-keep?forever=1',
 						end: '/admin/api/library-keeps/' + button.getAttribute('data-keep-id') + '/end',
 					}[kind] || '/api/library/' + id + '/request-' + kind;
 					const data = await fetchJSON(url, { method: 'POST' });
 					window.showToast(data.message, 'success');
-					if (kind === 'forever' || kind === 'end') {
+					if (kind !== 'delete' && (kind !== 'keep' || !data.autoApproved)) {
 						// Other buttons of the card no longer fit: show it as it is now
 						button.closest('.bg-gray-800').replaceWith(card(kind === 'end'
 							? { ...items.get(button.getAttribute('data-id')), protected: false, forever: false, keepId: 0, scheduled: false }
+							: !data.autoApproved ? { ...items.get(button.getAttribute('data-id')), keepRequested: true }
 							: { ...items.get(button.getAttribute('data-id')), protected: true, forever: true, keepId: 0 }));
 						loadMyRequests();
 						return;
 					}
+					if (kind === 'keep' && !isAdmin) button.parentElement.querySelector('[data-request=forever]')?.remove();
 					button.outerHTML = data.autoApproved && kind === 'keep'
 						? badge('Protected', 'bg-green-900 text-green-200')
 						: badge(kind === 'keep' ? 'Keep requested' : 'Deletion requested', 'bg-yellow-900 text-yellow-200');
@@ -369,7 +371,7 @@ templ AdminDeletionRequests() {
 				const type = r.mediaType === 'tv' ? 'Series' : 'Movie';
 				const year = r.year ? ' (' + r.year + ')' : '';
 				return '<div class="min-w-0">' +
-					'<p class="text-gray-100 font-medium truncate">' + (r.kind === 'keep' ? '🛡️ Keep: ' : '🗑️ Delete: ') + esc(r.title + year) + '</p>' +
+					'<p class="text-gray-100 font-medium truncate">' + (r.kind === 'keep' ? (r.wantsForever ? '🛡️ Keep forever: ' : '🛡️ Keep: ') : '🗑️ Delete: ') + esc(r.title + year) + '</p>' +
 					'<p class="text-xs text-gray-400">' + type + ' · ' + esc(r.libraryName) +
 						' · requested by ' + esc(r.username || 'unknown') +
 						' on ' + new Date(r.createdAt).toLocaleDateString() + '</p>' +
@@ -390,8 +392,8 @@ templ AdminDeletionRequests() {
 						li.innerHTML = describe(r) +
 							'<div class="flex gap-2 shrink-0">' +
 								(r.kind === 'keep'
-									? '<button type="button" class="btn-primary text-sm" data-decision="accept" data-kind="keep" data-request-id="' + r.id + '">Keep it</button>' +
-										'<button type="button" class="btn-secondary text-sm" data-decision="forever" data-kind="keep" data-request-id="' + r.id + '">Forever</button>'
+									? '<button type="button" class="' + (r.wantsForever ? 'btn-secondary' : 'btn-primary') + ' text-sm" data-decision="accept" data-kind="keep" data-request-id="' + r.id + '">' + (r.wantsForever ? 'For a while' : 'Keep it') + '</button>' +
+										'<button type="button" class="' + (r.wantsForever ? 'btn-primary' : 'btn-secondary') + ' text-sm" data-decision="forever" data-kind="keep" data-request-id="' + r.id + '">Forever</button>'
 									: '<button type="button" class="btn-danger text-sm" data-decision="accept" data-kind="delete" data-request-id="' + r.id + '">Approve deletion</button>') +
 								'<button type="button" class="btn-secondary text-sm" data-decision="decline" data-kind="' + r.kind + '" data-request-id="' + r.id + '">Decline</button>' +
 							'</div>';

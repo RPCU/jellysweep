@@ -26,11 +26,18 @@ func (e *Engine) GetEngineCache() *cache.EngineCache {
 // If the user has auto-approval permission, the request is automatically approved.
 // Returns true if the request was auto-approved, false otherwise.
 func (e *Engine) RequestKeepMedia(ctx context.Context, mediaID uint, userID uint, username string) (bool, error) {
-	return e.requestKeepMedia(ctx, mediaID, userID, username, false)
+	return e.requestKeepMedia(ctx, mediaID, userID, username, false, false)
+}
+
+// RequestKeepMediaForever is RequestKeepMedia for a protection without an end.
+// An admin always decides, whatever the user's auto-approval.
+func (e *Engine) RequestKeepMediaForever(ctx context.Context, mediaID uint, userID uint, username string) error {
+	_, err := e.requestKeepMedia(ctx, mediaID, userID, username, false, true)
+	return err
 }
 
 // requestKeepMedia is RequestKeepMedia, approving right away if autoApprove is set.
-func (e *Engine) requestKeepMedia(ctx context.Context, mediaID uint, userID uint, username string, autoApprove bool) (bool, error) {
+func (e *Engine) requestKeepMedia(ctx context.Context, mediaID uint, userID uint, username string, autoApprove, forever bool) (bool, error) {
 	// Fetch user from database to get current permissions
 	user, err := e.db.GetUserByID(ctx, userID)
 	if err != nil {
@@ -38,7 +45,7 @@ func (e *Engine) requestKeepMedia(ctx context.Context, mediaID uint, userID uint
 		return false, err
 	}
 
-	hasAutoApproval := autoApprove || user.UserPermissions.HasAutoApproval
+	hasAutoApproval := !forever && (autoApprove || user.UserPermissions.HasAutoApproval)
 
 	// Parse media ID to determine if it's a Sonarr or Radarr item
 	log.Debug("Requesting to keep media", "mediaID", mediaID, "userID", userID, "hasAutoApproval", hasAutoApproval)
@@ -59,7 +66,7 @@ func (e *Engine) requestKeepMedia(ctx context.Context, mediaID uint, userID uint
 		return false, ErrRequestAlreadyProcessed
 	}
 
-	_, err = e.db.CreateRequest(ctx, media.ID, userID)
+	_, err = e.db.CreateRequest(ctx, media.ID, userID, forever)
 	if err != nil {
 		log.Error("failed to create keep request in database", "mediaID", media.ID, "error", err)
 		return false, err
@@ -72,7 +79,7 @@ func (e *Engine) requestKeepMedia(ctx context.Context, mediaID uint, userID uint
 
 	notice := discord.KeepRequest{
 		Title: media.Title, Year: media.Year, MediaType: string(media.MediaType),
-		Library: media.LibraryName, Username: username, Queued: true,
+		Library: media.LibraryName, Username: username, Queued: true, Forever: forever,
 	}
 
 	// If user has auto-approval permission, automatically approve the request

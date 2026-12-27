@@ -16,7 +16,7 @@ func (h *harness) requestLibraryKeep(m *mediaRef, isAdmin bool) (bool, error) {
 	if isAdmin {
 		user = h.admin
 	}
-	return h.e.RequestKeep(h.t.Context(), m.jellyfinID, user.ID, user.Username, isAdmin)
+	return h.e.RequestKeep(h.t.Context(), m.jellyfinID, user.ID, user.Username, isAdmin, false)
 }
 
 func (h *harness) libraryKeep(m *mediaRef) database.LibraryKeep {
@@ -249,5 +249,42 @@ func TestKeepForever(t *testing.T) {
 	require.NoError(t, h.e.EndLibraryKeep(t.Context(), h.admin.ID, h.libraryKeep(plain).ID))
 	h.mustRunCleanup()
 	h.assertMarked(plain)
+	h.assertNotMarked(queued)
+}
+
+// Users may ask for forever; only an admin grants it, whatever auto-approval says.
+func TestRequestForever(t *testing.T) {
+	h := newHarness(t)
+	granted, shorter, queued, own := h.addMovie("Granted"), h.addMovie("Shorter"), h.addMovie("Queued"), h.addMovie("Own")
+	require.NoError(t, h.e.UpdateUserAutoApproval(t.Context(), h.user.ID, true))
+	ask := func(m *mediaRef) {
+		t.Helper()
+		auto, err := h.e.RequestKeep(t.Context(), m.jellyfinID, h.user.ID, h.user.Username, false, true)
+		require.NoError(t, err)
+		require.False(t, auto)
+	}
+	ask(granted)
+	ask(shorter)
+	require.True(t, h.libraryKeep(granted).WantsForever)
+	require.Nil(t, h.libraryKeep(granted).ProtectedUntil)
+	require.NoError(t, h.e.HandleLibraryKeep(t.Context(), h.admin.ID, h.libraryKeep(granted).ID, KeepDecisionForever))
+	require.True(t, IsForever(h.libraryKeep(granted).ProtectedUntil))
+	require.NoError(t, h.e.HandleLibraryKeep(t.Context(), h.admin.ID, h.libraryKeep(shorter).ID, KeepDecisionAccept))
+	require.False(t, IsForever(h.libraryKeep(shorter).ProtectedUntil))
+
+	auto, err := h.e.RequestKeep(t.Context(), own.jellyfinID, h.admin.ID, h.admin.Username, true, true)
+	require.NoError(t, err)
+	require.True(t, auto)
+	require.True(t, IsForever(h.libraryKeep(own).ProtectedUntil))
+
+	h.mustRunCleanup()
+	h.assertMarked(queued)
+	ask(queued)
+	waiting, err := h.e.GetMediaWithPendingRequest(t.Context())
+	require.NoError(t, err)
+	require.Len(t, waiting, 1)
+	require.True(t, waiting[0].Request.WantsForever)
+	require.NoError(t, h.e.MarkMediaAsKeepForever(t.Context(), waiting[0].ID, h.admin.ID))
+	h.mustRunCleanup()
 	h.assertNotMarked(queued)
 }

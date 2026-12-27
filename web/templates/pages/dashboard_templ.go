@@ -418,8 +418,8 @@ func EmptyState() templ.Component {
 
 func dashboardScripts() templ.ComponentScript {
 	return templ.ComponentScript{
-		Name: `__templ_dashboardScripts_099e`,
-		Function: `function __templ_dashboardScripts_099e(){// Initialize all functionality when DOM loads
+		Name: `__templ_dashboardScripts_a619`,
+		Function: `function __templ_dashboardScripts_a619(){// Initialize all functionality when DOM loads
 	document.addEventListener('DOMContentLoaded', function() {
 		initializeTabs('dashboard-tabs');
 		initializeMediaRequests();
@@ -455,7 +455,7 @@ func dashboardScripts() templ.ComponentScript {
 		const originalContent = window.setButtonLoading(buttonId, 'Sending…');
 		if (!originalContent) return;
 
-		window.makeApiRequestEnhanced('/api/media/' + mediaId + '/request-keep', {
+		window.makeApiRequestEnhanced('/api/media/' + mediaId + '/request-keep' + (button.dataset.forever ? '?forever=1' : ''), {
 			method: 'POST',
 			showProgress: true,
 			onProgress: function(status, error) {
@@ -526,7 +526,7 @@ func dashboardScripts() templ.ComponentScript {
 					const note = document.createElement('p');
 					note.className = 'text-sm text-yellow-200';
 					note.textContent = 'Keep requested, waiting for an admin.';
-					button.replaceWith(note);
+					button.parentElement.replaceWith(note);
 				}
 			} else {
 				throw new Error(data.message || 'Unknown error');
@@ -540,8 +540,8 @@ func dashboardScripts() templ.ComponentScript {
 	}
 
 }`,
-		Call:       templ.SafeScript(`__templ_dashboardScripts_099e`),
-		CallInline: templ.SafeScriptInline(`__templ_dashboardScripts_099e`),
+		Call:       templ.SafeScript(`__templ_dashboardScripts_a619`),
+		CallInline: templ.SafeScriptInline(`__templ_dashboardScripts_a619`),
 	}
 }
 

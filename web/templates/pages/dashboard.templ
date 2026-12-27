@@ -148,7 +148,7 @@ script dashboardScripts() {
 		const originalContent = window.setButtonLoading(buttonId, 'Sending…');
 		if (!originalContent) return;
 
-		window.makeApiRequestEnhanced('/api/media/' + mediaId + '/request-keep', {
+		window.makeApiRequestEnhanced('/api/media/' + mediaId + '/request-keep' + (button.dataset.forever ? '?forever=1' : ''), {
 			method: 'POST',
 			showProgress: true,
 			onProgress: function(status, error) {
@@ -219,7 +219,7 @@ script dashboardScripts() {
 					const note = document.createElement('p');
 					note.className = 'text-sm text-yellow-200';
 					note.textContent = 'Keep requested, waiting for an admin.';
-					button.replaceWith(note);
+					button.parentElement.replaceWith(note);
 				}
 			} else {
 				throw new Error(data.message || 'Unknown error');

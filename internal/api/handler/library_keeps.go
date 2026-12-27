@@ -25,6 +25,7 @@ type libraryKeepItem struct {
 	CreatedAt      time.Time  `json:"createdAt"`
 	ProtectedUntil *time.Time `json:"protectedUntil,omitempty"`
 	Forever        bool       `json:"forever,omitempty"`
+	WantsForever   bool       `json:"wantsForever,omitempty"`
 }
 
 func toLibraryKeepItems(keeps []database.LibraryKeep, withUser bool) []libraryKeepItem {
@@ -41,6 +42,7 @@ func toLibraryKeepItems(keeps []database.LibraryKeep, withUser bool) []libraryKe
 			CreatedAt:      k.CreatedAt,
 			ProtectedUntil: k.ProtectedUntil,
 			Forever:        engine.IsForever(k.ProtectedUntil),
+			WantsForever:   k.WantsForever,
 		}
 		if withUser {
 			item.Username = k.User.Username
@@ -50,13 +52,18 @@ func toLibraryKeepItems(keeps []database.LibraryKeep, withUser bool) []libraryKe
 	return items
 }
 
+// wantsForever tells whether a keep request asks for a protection without an end.
+func wantsForever(c *gin.Context) bool {
+	return c.Query("forever") == "1"
+}
+
 // RequestKeep requests the protection of a library item.
 func (h *Handler) RequestKeep(c *gin.Context) {
 	user := getUser(c)
 	if user == nil {
 		return
 	}
-	autoApproved, err := h.engine.RequestKeep(c.Request.Context(), c.Param("jellyfinId"), user.ID, user.Username, user.IsAdmin)
+	autoApproved, err := h.engine.RequestKeep(c.Request.Context(), c.Param("jellyfinId"), user.ID, user.Username, user.IsAdmin, wantsForever(c))
 	if err != nil {
 		switch {
 		case errors.Is(err, engine.ErrKeepAlreadyRequested),

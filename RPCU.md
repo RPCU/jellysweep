@@ -37,6 +37,13 @@ series have one too, cached 5 min).
 a keep request or the deletion queue ("Forever"), and ends it from the library
 ("End"). It is a keep request with `protected_until` in the year 9999; upstream
 sets a `jellysweep-ignore` tag in Sonarr/Radarr instead, which still works.
+Users can ask for it (`request-keep?forever=1`, column `wants_forever`); an
+admin always decides, even for users with auto-approval, and may grant the
+usual period instead.
+
+**RPCU branding**: homepage palette in `input.css` (`@theme`; chart colours in
+`stats.templ`), RPCU logo and icons in `internal/static/static/`. Keep them when
+merging upstream; rebuild with `npm run build-css`.
 
 **Simpler pages**: plain names ("Leaving soon", "Library", "My requests"), one
 card layout for phones and desktops, the tab kept in the address, and a grid

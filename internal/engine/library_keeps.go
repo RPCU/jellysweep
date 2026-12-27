@@ -95,8 +95,12 @@ func (e *Engine) withoutKept(ctx context.Context, items []arr.MediaItem) ([]arr.
 
 // RequestKeep records a user's request to keep a library item, whether or not
 // it is in the deletion queue. Requests from admins and from users with
-// auto-approval are approved right away. Returns true if auto-approved.
-func (e *Engine) RequestKeep(ctx context.Context, jellyfinID string, userID uint, username string, isAdmin bool) (bool, error) {
+// auto-approval are approved right away, but only an admin gets forever without
+// asking. Returns true if auto-approved.
+func (e *Engine) RequestKeep(ctx context.Context, jellyfinID string, userID uint, username string, isAdmin, forever bool) (bool, error) {
+	if forever && isAdmin {
+		return true, e.KeepForever(ctx, jellyfinID, userID)
+	}
 	queued, err := e.liveMediaByJellyfinID(ctx)
 	if err != nil {
 		return false, err
@@ -105,7 +109,7 @@ func (e *Engine) RequestKeep(ctx context.Context, jellyfinID string, userID uint
 		if isProtected(media) {
 			return false, ErrItemProtected
 		}
-		return e.requestKeepMedia(ctx, media.ID, userID, username, isAdmin)
+		return e.requestKeepMedia(ctx, media.ID, userID, username, isAdmin, forever)
 	}
 
 	item, err := e.jellyfin.GetLibraryItem(ctx, jellyfinID)
@@ -136,17 +140,18 @@ func (e *Engine) RequestKeep(ctx context.Context, jellyfinID string, userID uint
 	if err != nil {
 		return false, err
 	}
-	autoApprove := isAdmin || user.UserPermissions.HasAutoApproval
+	autoApprove := isAdmin || (user.UserPermissions.HasAutoApproval && !forever)
 
 	keep := &database.LibraryKeep{
-		JellyfinID:  jellyfinID,
-		ProviderKey: key,
-		LibraryName: item.ParentLibraryName,
-		Title:       item.GetName(),
-		Year:        item.GetProductionYear(),
-		MediaType:   mediaTypeFromKind(item.GetType()),
-		Status:      database.RequestStatusPending,
-		UserID:      userID,
+		JellyfinID:   jellyfinID,
+		ProviderKey:  key,
+		LibraryName:  item.ParentLibraryName,
+		Title:        item.GetName(),
+		Year:         item.GetProductionYear(),
+		MediaType:    mediaTypeFromKind(item.GetType()),
+		Status:       database.RequestStatusPending,
+		UserID:       userID,
+		WantsForever: forever,
 	}
 	if err := e.db.CreateLibraryKeep(ctx, keep); err != nil {
 		return false, err
@@ -164,7 +169,7 @@ func (e *Engine) RequestKeep(ctx context.Context, jellyfinID string, userID uint
 	}
 	e.notifyDiscordKeep(ctx, discord.KeepRequest{
 		Title: keep.Title, Year: keep.Year, MediaType: string(keep.MediaType),
-		Library: keep.LibraryName, Username: username, AutoApproved: autoApprove,
+		Library: keep.LibraryName, Username: username, AutoApproved: autoApprove, Forever: forever,
 	})
 	return autoApprove, nil
 }
@@ -478,6 +483,7 @@ func (e *Engine) GetUserLibraryKeeps(ctx context.Context, userID uint) ([]databa
 			LibraryName:    m.LibraryName,
 			Status:         m.Request.Status,
 			ProtectedUntil: m.ProtectedUntil,
+			WantsForever:   m.Request.WantsForever,
 			UserID:         userID,
 			Model:          gorm.Model{CreatedAt: m.Request.CreatedAt},
 		})

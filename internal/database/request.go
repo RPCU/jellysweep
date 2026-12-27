@@ -23,12 +23,15 @@ type Request struct {
 	Status  RequestStatus `gorm:"not null;default:'pending';index"`
 	UserID  uint          `gorm:"not null;index"`
 	User    User
+	// WantsForever is what the user asked for; the admin decides.
+	WantsForever bool `gorm:"not null;default:false"`
 }
 
-func (c *Client) CreateRequest(ctx context.Context, mediaID uint, userID uint) (*Request, error) {
+func (c *Client) CreateRequest(ctx context.Context, mediaID uint, userID uint, wantsForever bool) (*Request, error) {
 	request := Request{
-		MediaID: mediaID,
-		UserID:  userID,
+		MediaID:      mediaID,
+		UserID:       userID,
+		WantsForever: wantsForever,
 	}
 	if err := c.db.WithContext(ctx).Create(&request).Error; err != nil {
 		return nil, err

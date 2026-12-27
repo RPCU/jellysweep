@@ -89,12 +89,13 @@ func ToAdminMediaItem(m database.Media, cfg *config.Config) AdminMediaItem {
 	// Include full request info for admins
 	if m.Request.ID != 0 {
 		item.Request = &AdminRequestInfo{
-			ID:        m.Request.ID,
-			UserID:    m.Request.UserID,
-			Username:  m.Request.User.Username,
-			Status:    string(m.Request.Status),
-			CreatedAt: m.Request.CreatedAt,
-			UpdatedAt: m.Request.UpdatedAt,
+			ID:           m.Request.ID,
+			UserID:       m.Request.UserID,
+			Username:     m.Request.User.Username,
+			Status:       string(m.Request.Status),
+			WantsForever: m.Request.WantsForever,
+			CreatedAt:    m.Request.CreatedAt,
+			UpdatedAt:    m.Request.UpdatedAt,
 		}
 	}
 
