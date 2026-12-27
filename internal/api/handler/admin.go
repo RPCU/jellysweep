@@ -47,12 +47,18 @@ func (h *AdminHandler) AdminPanel(c *gin.Context) {
 		return
 	}
 
+	library, err := h.engine.CountPendingLibraryRequests(c.Request.Context())
+	if err != nil {
+		c.String(http.StatusInternalServerError, "Failed to count library requests: %v", err)
+		return
+	}
+
 	// Convert to admin media items (includes all fields including RequestedBy)
 	adminRequests := models.ToAdminMediaItems(requests, h.config)
 	adminMediaItems := models.ToAdminMediaItems(mediaItems, h.config)
 
 	c.Header("Content-Type", "text/html")
-	if err := pages.AdminPanel(user, adminRequests, adminMediaItems, h.config.DryRun).Render(c.Request.Context(), c.Writer); err != nil {
+	if err := pages.AdminPanel(user, adminRequests, adminMediaItems, len(requests)+library, h.config.DryRun).Render(c.Request.Context(), c.Writer); err != nil {
 		log.Error("Failed to render admin panel", "error", err)
 	}
 }

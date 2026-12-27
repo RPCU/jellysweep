@@ -119,6 +119,10 @@ func (s *Server) setupRoutes() error {
 	api.GET("/library/:jellyfinId/image", h.LibraryImage)
 	api.POST("/library/:jellyfinId/request-delete", h.RequestDeletion)
 	api.GET("/deletion-requests", h.GetMyDeletionRequests)
+	api.POST("/deletion-requests/:id/cancel", h.CancelDeletionRequest)
+	api.POST("/library/:jellyfinId/request-keep", h.RequestKeep)
+	api.GET("/library-keeps", h.GetMyLibraryKeeps)
+	api.POST("/library-keeps/:id/cancel", h.CancelLibraryKeep)
 
 	// Image cache route
 	api.GET("/images/cache", h.ImageCache)
@@ -158,6 +162,10 @@ func (s *Server) setupAdminRoutes() {
 	adminAPI.GET("/deletion-requests", h.GetDeletionRequests)
 	adminAPI.POST("/deletion-requests/:id/accept", h.AcceptDeletionRequest)
 	adminAPI.POST("/deletion-requests/:id/decline", h.DeclineDeletionRequest)
+	adminAPI.GET("/library-keeps", h.GetLibraryKeeps)
+	adminAPI.POST("/library-keeps/:id/accept", h.AcceptLibraryKeep)
+	adminAPI.POST("/library-keeps/:id/decline", h.DeclineLibraryKeep)
+	adminAPI.POST("/library-keeps/:id/end", h.EndLibraryKeep)
 	adminAPI.POST("/media/:id/keep", h.MarkMediaAsProtected)
 	adminAPI.POST("/media/:id/delete", h.MarkMediaAsUnkeepable)
 	adminAPI.POST("/media/:id/keep-forever", h.MarkMediaAsKeepForever)

@@ -46,6 +46,7 @@ type DB interface {
 	MediaDB
 	RequestDB
 	DeletionRequestDB
+	LibraryKeepDB
 	HistoryDB
 }
 

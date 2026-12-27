@@ -54,7 +54,11 @@ func (h *Handler) Home(c *gin.Context) {
 			}
 			return
 		}
-		if err := pages.DashboardWithPendingRequests(user, userMediaItems, len(requests), h.config.DryRun).Render(c.Request.Context(), c.Writer); err != nil {
+		library, err := h.engine.CountPendingLibraryRequests(c.Request.Context())
+		if err != nil {
+			log.Error("Failed to count library requests", "error", err)
+		}
+		if err := pages.DashboardWithPendingRequests(user, userMediaItems, len(requests)+library, h.config.DryRun).Render(c.Request.Context(), c.Writer); err != nil {
 			log.Error("Failed to render dashboard with pending requests", "error", err)
 		}
 	} else {

@@ -8,6 +8,7 @@ import (
 	"charm.land/log/v2"
 	"github.com/jon4hz/jellysweep/internal/cache"
 	"github.com/jon4hz/jellysweep/internal/database"
+	"github.com/jon4hz/jellysweep/internal/notify/discord"
 	"github.com/jon4hz/jellysweep/internal/notify/webpush"
 )
 
@@ -25,6 +26,11 @@ func (e *Engine) GetEngineCache() *cache.EngineCache {
 // If the user has auto-approval permission, the request is automatically approved.
 // Returns true if the request was auto-approved, false otherwise.
 func (e *Engine) RequestKeepMedia(ctx context.Context, mediaID uint, userID uint, username string) (bool, error) {
+	return e.requestKeepMedia(ctx, mediaID, userID, username, false)
+}
+
+// requestKeepMedia is RequestKeepMedia, approving right away if autoApprove is set.
+func (e *Engine) requestKeepMedia(ctx context.Context, mediaID uint, userID uint, username string, autoApprove bool) (bool, error) {
 	// Fetch user from database to get current permissions
 	user, err := e.db.GetUserByID(ctx, userID)
 	if err != nil {
@@ -32,7 +38,7 @@ func (e *Engine) RequestKeepMedia(ctx context.Context, mediaID uint, userID uint
 		return false, err
 	}
 
-	hasAutoApproval := user.UserPermissions.HasAutoApproval
+	hasAutoApproval := autoApprove || user.UserPermissions.HasAutoApproval
 
 	// Parse media ID to determine if it's a Sonarr or Radarr item
 	log.Debug("Requesting to keep media", "mediaID", mediaID, "userID", userID, "hasAutoApproval", hasAutoApproval)
@@ -64,6 +70,11 @@ func (e *Engine) RequestKeepMedia(ctx context.Context, mediaID uint, userID uint
 		log.Error("failed to create request created event", "title", media.Title, "error", err)
 	}
 
+	notice := discord.KeepRequest{
+		Title: media.Title, Year: media.Year, MediaType: string(media.MediaType),
+		Library: media.LibraryName, Username: username, Queued: true,
+	}
+
 	// If user has auto-approval permission, automatically approve the request
 	if hasAutoApproval {
 		log.Info("Auto-approving keep request for user with auto-approval permission", "username", username, "mediaID", mediaID, "title", media.Title)
@@ -71,6 +82,8 @@ func (e *Engine) RequestKeepMedia(ctx context.Context, mediaID uint, userID uint
 			log.Error("failed to auto-approve request", "mediaID", mediaID, "error", err)
 			return false, err
 		}
+		notice.AutoApproved = true
+		e.notifyDiscordKeep(ctx, notice)
 
 		return true, nil
 	}
@@ -81,6 +94,7 @@ func (e *Engine) RequestKeepMedia(ctx context.Context, mediaID uint, userID uint
 			log.Error("failed to send ntfy keep request notification", "error", ntfyErr)
 		}
 	}
+	e.notifyDiscordKeep(ctx, notice)
 
 	return false, nil
 }
@@ -247,6 +261,21 @@ func (e *Engine) MarkMediaAsUnkeepable(ctx context.Context, mediaID uint, adminI
 	if err := e.db.MarkMediaAsUnkeepable(ctx, media.ID); err != nil {
 		log.Error("Failed to mark media as unkeepable", "mediaID", mediaID, "error", err)
 		return fmt.Errorf("failed to mark media as unkeepable: %w", err)
+	}
+
+	// An admin wants it gone: a keep from the library must not protect it again.
+	keeps, err := e.db.GetActiveLibraryKeeps(ctx)
+	if err != nil {
+		return fmt.Errorf("database error: %w", err)
+	}
+	for i := range keeps {
+		if keeps[i].JellyfinID != media.JellyfinID {
+			continue
+		}
+		keeps[i].Status = database.RequestStatusEnded
+		if err := e.db.UpdateLibraryKeep(ctx, &keeps[i]); err != nil {
+			return fmt.Errorf("failed to end library keep: %w", err)
+		}
 	}
 
 	if err := e.CreateAdminUnkeepEvent(ctx, adminID, media); err != nil {

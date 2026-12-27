@@ -518,6 +518,9 @@ func (e *Engine) markForDeletion(ctx context.Context, mediaItems []arr.MediaItem
 	if err != nil {
 		return err
 	}
+	if mediaItems, err = e.withoutKept(ctx, mediaItems); err != nil {
+		return err
+	}
 
 	// Populate requester information from Jellyseerr
 	log.Info("Populating requester information")

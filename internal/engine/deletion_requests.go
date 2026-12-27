@@ -66,11 +66,17 @@ type LibraryItem struct {
 	// FileSize is the size on disk (from Radarr/Sonarr, else Jellyfin for movies).
 	FileSize int64 `json:"fileSize,omitempty"`
 	// Scheduled is set when the item is already in the deletion queue.
-	Scheduled bool       `json:"scheduled"`
-	DeleteAt  *time.Time `json:"deleteAt,omitempty"`
-	Protected bool       `json:"protected"`
+	Scheduled bool `json:"scheduled"`
+	// Unkeepable is set when an admin declined to keep the queued item.
+	Unkeepable bool       `json:"unkeepable"`
+	DeleteAt   *time.Time `json:"deleteAt,omitempty"`
+	Protected  bool       `json:"protected"`
 	// Requested is set when a deletion request for the item is pending or approved.
 	Requested bool `json:"requested"`
+	// KeepRequested is set when a keep request for the item is pending.
+	KeepRequested bool `json:"keepRequested"`
+	// ProtectedUntil is set when a keep request protects the item.
+	ProtectedUntil *time.Time `json:"protectedUntil,omitempty"`
 }
 
 func mediaTypeFromKind(kind jellyfinAPI.BaseItemKind) database.MediaType {
@@ -141,6 +147,15 @@ func (e *Engine) BrowseLibrary(ctx context.Context, q LibraryQuery) (*LibraryPag
 		requested[r.JellyfinID] = struct{}{}
 	}
 
+	kept, err := e.db.GetActiveLibraryKeeps(ctx)
+	if err != nil {
+		return nil, err
+	}
+	keepRequested, err := e.db.GetPendingLibraryKeeps(ctx)
+	if err != nil {
+		return nil, err
+	}
+
 	result := make([]LibraryItem, len(items))
 	for i, item := range items {
 		li := LibraryItem{
@@ -160,6 +175,11 @@ func (e *Engine) BrowseLibrary(ctx context.Context, q LibraryQuery) (*LibraryPag
 		if media, ok := queued[li.JellyfinID]; ok {
 			li.Scheduled = true
 			li.Protected = isProtected(media)
+			if li.Protected {
+				li.ProtectedUntil = media.ProtectedUntil
+			}
+			li.KeepRequested = media.Request.ID != 0 && media.Request.Status == database.RequestStatusPending
+			li.Unkeepable = media.Unkeepable
 			deleteAt := media.EstimatedDeleteAt
 			if deleteAt.IsZero() {
 				deleteAt = media.DefaultDeleteAt
@@ -167,6 +187,13 @@ func (e *Engine) BrowseLibrary(ctx context.Context, q LibraryQuery) (*LibraryPag
 			li.DeleteAt = &deleteAt
 		}
 		_, li.Requested = requested[li.JellyfinID]
+		key := jellyfinProviderKey(item)
+		if keep := findKeep(kept, li.JellyfinID, key); keep != nil && !li.Scheduled {
+			li.Protected, li.ProtectedUntil = true, keep.ProtectedUntil
+		}
+		if findKeep(keepRequested, li.JellyfinID, key) != nil {
+			li.KeepRequested = true
+		}
 		result[i] = li
 	}
 	e.fillLastPlayed(ctx, result)
@@ -240,6 +267,21 @@ func (e *Engine) RequestDeletion(ctx context.Context, jellyfinID string, userID 
 		return false, ErrItemNotInLibrary
 	}
 
+	key := jellyfinProviderKey(*item)
+	kept, err := e.db.GetActiveLibraryKeeps(ctx)
+	if err != nil {
+		return false, err
+	}
+	if findKeep(kept, jellyfinID, key) != nil {
+		return false, ErrItemProtected
+	}
+	keepRequested, err := e.db.GetPendingLibraryKeeps(ctx)
+	if err != nil {
+		return false, err
+	}
+	// Someone wants to keep it: an admin decides with both requests in view.
+	autoApprove := isAdmin && findKeep(keepRequested, jellyfinID, key) == nil
+
 	request := &database.DeletionRequest{
 		JellyfinID:  jellyfinID,
 		LibraryName: item.ParentLibraryName,
@@ -249,15 +291,15 @@ func (e *Engine) RequestDeletion(ctx context.Context, jellyfinID string, userID 
 		Status:      database.RequestStatusPending,
 		UserID:      userID,
 	}
-	if isAdmin {
+	if autoApprove {
 		request.Status = database.RequestStatusApproved
 	}
 	if err := e.db.CreateDeletionRequest(ctx, request); err != nil {
 		return false, err
 	}
-	log.Info("Deletion requested", "title", request.Title, "library", request.LibraryName, "user", username, "autoApproved", isAdmin)
+	log.Info("Deletion requested", "title", request.Title, "library", request.LibraryName, "user", username, "autoApproved", autoApprove)
 
-	if !isAdmin && e.ntfy != nil {
+	if !autoApprove && e.ntfy != nil {
 		if err := e.ntfy.SendDeletionRequest(ctx, request.Title, string(request.MediaType), username); err != nil {
 			log.Error("failed to send ntfy deletion request notification", "error", err)
 		}
@@ -269,12 +311,12 @@ func (e *Engine) RequestDeletion(ctx context.Context, jellyfinID string, userID 
 			MediaType:    string(request.MediaType),
 			Library:      request.LibraryName,
 			Username:     username,
-			AutoApproved: isAdmin,
+			AutoApproved: autoApprove,
 		}); err != nil {
 			log.Error("failed to send discord deletion request notification", "error", err)
 		}
 	}
-	return isAdmin, nil
+	return autoApprove, nil
 }
 
 // HandleDeletionRequest approves or denies a pending deletion request. Approved
@@ -294,6 +336,11 @@ func (e *Engine) HandleDeletionRequest(ctx context.Context, adminID, requestID u
 	}
 	if err := e.db.UpdateDeletionRequest(ctx, request); err != nil {
 		return err
+	}
+	if accept {
+		if err := e.denyPendingLibraryKeeps(ctx, request.JellyfinID); err != nil {
+			return err
+		}
 	}
 	log.Info("Deletion request decided", "title", request.Title, "status", request.Status, "adminID", adminID)
 	return nil

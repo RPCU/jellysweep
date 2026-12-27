@@ -108,6 +108,8 @@ templ TabsScript() {
 
 			// Update slider on window resize
 			window.addEventListener('resize', updateSliderPosition);
+			// Labels change width once the web font is in
+			document.fonts?.ready.then(updateSliderPosition);
 		}
 	</script>
 }

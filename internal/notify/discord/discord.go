@@ -17,6 +17,7 @@ import (
 const (
 	colorPending  = 0xF59E0B // amber: waits for an admin
 	colorApproved = 0xEF4444 // red: goes straight to the deletion queue
+	colorKept     = 0x22C55E // green: protected right away
 )
 
 // Client posts messages to a Discord webhook.
@@ -97,6 +98,57 @@ func (c *Client) SendDeletionRequest(ctx context.Context, r DeletionRequest) err
 		} else {
 			e.URL = c.serverURL + "/admin"
 		}
+	}
+
+	return c.send(ctx, payload{
+		Username:        "Jellysweep",
+		Embeds:          []embed{e},
+		AllowedMentions: map[string]any{"parse": []string{}},
+	})
+}
+
+// KeepRequest describes a new keep request.
+type KeepRequest struct {
+	Title        string
+	Year         int32
+	MediaType    string // "movie" or "tv"
+	Library      string
+	Username     string
+	AutoApproved bool
+	Queued       bool // already in the deletion queue
+}
+
+// SendKeepRequest posts a message about a new keep request.
+func (c *Client) SendKeepRequest(ctx context.Context, r KeepRequest) error {
+	emoji := "📺"
+	if r.MediaType == "movie" {
+		emoji = "🎬"
+	}
+	title := r.Title
+	if r.Year > 0 {
+		title = fmt.Sprintf("%s (%d)", r.Title, r.Year)
+	}
+
+	e := embed{
+		Title: fmt.Sprintf("🛡️ Keep request: %s %s", emoji, title),
+		Color: colorPending,
+		Fields: []embedField{
+			{Name: "Requested by", Value: r.Username, Inline: true},
+			{Name: "Library", Value: r.Library, Inline: true},
+		},
+		URL: c.serverURL,
+	}
+	switch {
+	case r.AutoApproved:
+		e.Color = colorKept
+		e.Description = "Approved right away: it is protected from deletion."
+	case r.Queued:
+		e.Description = "In the deletion queue. Waiting for an admin to approve or decline."
+	default:
+		e.Description = "Not in the deletion queue. Waiting for an admin to approve or decline."
+	}
+	if c.serverURL != "" && !r.AutoApproved {
+		e.URL = c.serverURL + "/admin"
 	}
 
 	return c.send(ctx, payload{

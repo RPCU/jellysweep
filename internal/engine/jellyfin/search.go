@@ -55,7 +55,7 @@ func (c *Client) BrowseItems(ctx context.Context, opts BrowseOptions) ([]arr.Jel
 				req = req.SearchTerm(opts.Query)
 			}
 			return req.StartIndex(start).Limit(limit).SortBy(sortBy).SortOrder(order).
-				Fields([]jellyfin.ItemFields{jellyfin.ITEMFIELDS_DATE_CREATED, jellyfin.ITEMFIELDS_MEDIA_SOURCES})
+				Fields([]jellyfin.ItemFields{jellyfin.ITEMFIELDS_DATE_CREATED, jellyfin.ITEMFIELDS_MEDIA_SOURCES, jellyfin.ITEMFIELDS_PROVIDER_IDS})
 		})
 		if err != nil {
 			return nil, 0, err
@@ -88,7 +88,7 @@ func (c *Client) GetLibraryItem(ctx context.Context, itemID string) (*arr.Jellyf
 		Ids([]string{itemID}).
 		Recursive(true).
 		EnableImages(false).
-		Fields([]jellyfin.ItemFields{jellyfin.ITEMFIELDS_PATH}).
+		Fields([]jellyfin.ItemFields{jellyfin.ITEMFIELDS_PATH, jellyfin.ITEMFIELDS_PROVIDER_IDS}).
 		IncludeItemTypes([]jellyfin.BaseItemKind{jellyfin.BASEITEMKIND_MOVIE, jellyfin.BASEITEMKIND_SERIES}).
 		Execute()
 	if err != nil {

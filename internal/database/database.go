@@ -44,6 +44,7 @@ func NewFromGorm(db *gorm.DB) (*Client, bool, error) {
 		&DiskUsageDeletePolicy{},
 		&Request{},
 		&DeletionRequest{},
+		&LibraryKeep{},
 		&User{},
 		&UserSettings{},
 		&UserPermissions{},

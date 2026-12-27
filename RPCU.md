@@ -7,7 +7,7 @@ the atlas production cluster (`clusters/production/jellysweep/`) as
 ## What the fork adds
 
 **Deletion requests**: any user can browse the libraries (dashboard tab
-"Request deletion") and ask for a movie or series to be deleted, even if
+"Library") and ask for a movie or series to be deleted, even if
 jellysweep has not picked it up. The browser shows posters (from Jellyfin,
 through the image cache), the date added, the last stream (stats backend) and
 the size of movies, filtered by library, searchable, and sorted by date added,
@@ -33,7 +33,25 @@ series have one too, cached 5 min).
   admin panel; admin requests are marked as auto-approved).
   Code: `internal/notify/discord/`.
 
-Code: `internal/engine/deletion_requests.go`,
+**Keep requests from the library**: the same tab ("Library") lets any user ask
+to keep a title that is not in the deletion queue (for a queued one, the button
+makes upstream's regular keep request).
+
+- An admin approves it; requests from admins and users with auto-approval are
+  approved right away. The title is then never queued, and deletion requests
+  for it are refused, for the library's `protection_period`. Admins can end the
+  protection early.
+- Matched by Jellyfin ID or TMDB/TVDB ID, because Jellyfin gives a title a new
+  ID when its file is replaced.
+- Approving a keep declines the deletion request for the same title and the
+  other way round. An admin's deletion request is not auto-approved while
+  someone's keep request is pending.
+- Users can cancel their own pending requests, of both kinds.
+- New table `library_keeps`. Keep requests, for queued titles too, are posted to
+  Discord. Code: `internal/engine/library_keeps.go`,
+  `internal/database/library_keep.go`, `internal/api/handler/library_keeps.go`.
+
+Code of the deletion requests: `internal/engine/deletion_requests.go`,
 `internal/database/deletion_request.go`,
 `internal/api/handler/deletion_requests.go`,
 `internal/engine/jellyfin/search.go`,
@@ -41,9 +59,11 @@ Code: `internal/engine/deletion_requests.go`,
 
 API (session auth): `GET /api/library/items?library=&q=&sort=oldest|newest|title|year|size&page=`,
 `GET /api/library/:jellyfinId/image`,
-`POST /api/library/:jellyfinId/request-delete`, `GET /api/deletion-requests`;
+`POST /api/library/:jellyfinId/request-{delete,keep}`, `GET /api/deletion-requests`,
+`GET /api/library-keeps`, `POST /api/{deletion-requests,library-keeps}/:id/cancel`;
 admin: `GET /admin/api/deletion-requests`,
-`POST /admin/api/deletion-requests/:id/{accept,decline}`.
+`POST /admin/api/deletion-requests/:id/{accept,decline}`,
+`GET /admin/api/library-keeps`, `POST /admin/api/library-keeps/:id/{accept,decline,end}`.
 
 ## Image
 

@@ -1,0 +1,376 @@
+package engine
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strconv"
+	"time"
+
+	"charm.land/log/v2"
+	"github.com/jon4hz/jellysweep/internal/api/models"
+	"github.com/jon4hz/jellysweep/internal/database"
+	"github.com/jon4hz/jellysweep/internal/engine/arr"
+	"github.com/jon4hz/jellysweep/internal/notify/discord"
+	"gorm.io/gorm"
+)
+
+var (
+	// ErrKeepAlreadyRequested indicates a keep request is already pending for the item.
+	ErrKeepAlreadyRequested = errors.New("someone already asked to keep this item")
+	// ErrKeepNotPending indicates the keep request was already decided.
+	ErrKeepNotPending = errors.New("keep request is not pending")
+	// ErrKeepNotActive indicates the keep protects nothing (anymore).
+	ErrKeepNotActive = errors.New("this item is not protected anymore")
+	// ErrNotYourRequest indicates a user tried to change someone else's request.
+	ErrNotYourRequest = errors.New("this is not your request")
+)
+
+func providerKey(mediaType database.MediaType, tmdbID, tvdbID string) string {
+	kind, id := "tmdb", tmdbID
+	if mediaType == database.MediaTypeTV {
+		kind, id = "tvdb", tvdbID
+	}
+	if id == "" || id == "0" {
+		return ""
+	}
+	return kind + ":" + id
+}
+
+func jellyfinProviderKey(item arr.JellyfinItem) string {
+	id := func(name string) string {
+		if v := item.GetProviderIds()[name]; v != nil {
+			return *v
+		}
+		return ""
+	}
+	return providerKey(mediaTypeFromKind(item.GetType()), id("Tmdb"), id("Tvdb"))
+}
+
+func arrProviderKey(item arr.MediaItem) string {
+	mediaType := database.MediaTypeMovie
+	if item.MediaType == models.MediaTypeTV {
+		mediaType = database.MediaTypeTV
+	}
+	return providerKey(mediaType, strconv.Itoa(int(item.TmdbId)), strconv.Itoa(int(item.TvdbId)))
+}
+
+// findKeep returns the keep for a title, by Jellyfin ID or provider ID.
+func findKeep(keeps []database.LibraryKeep, jellyfinID, key string) *database.LibraryKeep {
+	i := slices.IndexFunc(keeps, func(k database.LibraryKeep) bool {
+		return k.JellyfinID == jellyfinID || (key != "" && k.ProviderKey == key)
+	})
+	if i < 0 {
+		return nil
+	}
+	return &keeps[i]
+}
+
+// withoutKept drops the items protected by an approved library keep.
+func (e *Engine) withoutKept(ctx context.Context, items []arr.MediaItem) ([]arr.MediaItem, error) {
+	keeps, err := e.db.GetActiveLibraryKeeps(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get kept items: %w", err)
+	}
+	if len(keeps) == 0 {
+		return items, nil
+	}
+	return slices.DeleteFunc(slices.Clone(items), func(item arr.MediaItem) bool {
+		kept := findKeep(keeps, item.JellyfinID, arrProviderKey(item)) != nil
+		if kept {
+			log.Info("Not marking item: a keep request protects it", "title", item.Title)
+		}
+		return kept
+	}), nil
+}
+
+// RequestKeep records a user's request to keep a library item, whether or not
+// it is in the deletion queue. Requests from admins and from users with
+// auto-approval are approved right away. Returns true if auto-approved.
+func (e *Engine) RequestKeep(ctx context.Context, jellyfinID string, userID uint, username string, isAdmin bool) (bool, error) {
+	queued, err := e.liveMediaByJellyfinID(ctx)
+	if err != nil {
+		return false, err
+	}
+	if media, ok := queued[jellyfinID]; ok {
+		if isProtected(media) {
+			return false, ErrItemProtected
+		}
+		return e.requestKeepMedia(ctx, media.ID, userID, username, isAdmin)
+	}
+
+	item, err := e.jellyfin.GetLibraryItem(ctx, jellyfinID)
+	if err != nil {
+		return false, fmt.Errorf("failed to look up item in jellyfin: %w", err)
+	}
+	if item == nil {
+		return false, ErrItemNotInLibrary
+	}
+	key := jellyfinProviderKey(*item)
+
+	active, err := e.db.GetActiveLibraryKeeps(ctx)
+	if err != nil {
+		return false, err
+	}
+	if findKeep(active, jellyfinID, key) != nil {
+		return false, ErrItemProtected
+	}
+	pending, err := e.db.GetPendingLibraryKeeps(ctx)
+	if err != nil {
+		return false, err
+	}
+	if findKeep(pending, jellyfinID, key) != nil {
+		return false, ErrKeepAlreadyRequested
+	}
+
+	user, err := e.db.GetUserByID(ctx, userID)
+	if err != nil {
+		return false, err
+	}
+	autoApprove := isAdmin || user.UserPermissions.HasAutoApproval
+
+	keep := &database.LibraryKeep{
+		JellyfinID:  jellyfinID,
+		ProviderKey: key,
+		LibraryName: item.ParentLibraryName,
+		Title:       item.GetName(),
+		Year:        item.GetProductionYear(),
+		MediaType:   mediaTypeFromKind(item.GetType()),
+		Status:      database.RequestStatusPending,
+		UserID:      userID,
+	}
+	if err := e.db.CreateLibraryKeep(ctx, keep); err != nil {
+		return false, err
+	}
+	log.Info("Keep requested", "title", keep.Title, "library", keep.LibraryName, "user", username, "autoApproved", autoApprove)
+
+	if autoApprove {
+		if err := e.approveLibraryKeep(ctx, keep); err != nil {
+			return false, err
+		}
+	} else if e.ntfy != nil {
+		if err := e.ntfy.SendKeepRequest(ctx, keep.Title, string(keep.MediaType), username); err != nil {
+			log.Error("failed to send ntfy keep request notification", "error", err)
+		}
+	}
+	e.notifyDiscordKeep(ctx, discord.KeepRequest{
+		Title: keep.Title, Year: keep.Year, MediaType: string(keep.MediaType),
+		Library: keep.LibraryName, Username: username, AutoApproved: autoApprove,
+	})
+	return autoApprove, nil
+}
+
+func (e *Engine) notifyDiscordKeep(ctx context.Context, r discord.KeepRequest) {
+	if e.discord == nil {
+		return
+	}
+	if err := e.discord.SendKeepRequest(ctx, r); err != nil {
+		log.Error("failed to send discord keep request notification", "error", err)
+	}
+}
+
+// approveLibraryKeep protects the item for its library's protection period and
+// settles the deletion requests it contradicts.
+func (e *Engine) approveLibraryKeep(ctx context.Context, keep *database.LibraryKeep) error {
+	libraryConfig := e.cfg.GetLibraryConfig(keep.LibraryName)
+	if libraryConfig == nil {
+		return fmt.Errorf("library config not found for library: %s", keep.LibraryName)
+	}
+	until := time.Now().Add(time.Hour * 24 * time.Duration(libraryConfig.GetProtectionPeriod()))
+	keep.Status = database.RequestStatusApproved
+	keep.ProtectedUntil = &until
+	if err := e.db.UpdateLibraryKeep(ctx, keep); err != nil {
+		return err
+	}
+
+	// The filters may have queued the item while the request was waiting.
+	queued, err := e.liveMediaByJellyfinID(ctx)
+	if err != nil {
+		return err
+	}
+	if media, ok := queued[keep.JellyfinID]; ok {
+		if err := e.db.SetMediaProtectedUntil(ctx, media.ID, &until); err != nil {
+			return err
+		}
+	}
+
+	deletions, err := e.db.GetDeletionRequests(ctx, database.RequestStatusPending, database.RequestStatusApproved)
+	if err != nil {
+		return err
+	}
+	for i := range deletions {
+		if deletions[i].JellyfinID != keep.JellyfinID {
+			continue
+		}
+		deletions[i].Status = database.RequestStatusDenied
+		if err := e.db.UpdateDeletionRequest(ctx, &deletions[i]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// HandleLibraryKeep approves or denies a pending keep request.
+func (e *Engine) HandleLibraryKeep(ctx context.Context, adminID, keepID uint, accept bool) error {
+	keep, err := e.db.GetLibraryKeepByID(ctx, keepID)
+	if err != nil {
+		return err
+	}
+	if keep.Status != database.RequestStatusPending {
+		return ErrKeepNotPending
+	}
+	if accept {
+		err = e.approveLibraryKeep(ctx, keep)
+	} else {
+		keep.Status = database.RequestStatusDenied
+		err = e.db.UpdateLibraryKeep(ctx, keep)
+	}
+	if err != nil {
+		return err
+	}
+	log.Info("Keep request decided", "title", keep.Title, "status", keep.Status, "adminID", adminID)
+
+	if e.webpush != nil && keep.User.Username != "" {
+		if err := e.webpush.SendKeepRequestNotification(ctx, keep.User.Username, keep.Title, string(keep.MediaType), accept); err != nil {
+			log.Error("failed to send webpush notification", "error", err)
+		}
+	}
+	return nil
+}
+
+// EndLibraryKeep ends an approved keep's protection early. The filters look at
+// the item again at the next cleanup run, with the full cleanup delay.
+func (e *Engine) EndLibraryKeep(ctx context.Context, adminID, keepID uint) error {
+	keep, err := e.db.GetLibraryKeepByID(ctx, keepID)
+	if err != nil {
+		return err
+	}
+	if keep.Status != database.RequestStatusApproved || keep.ProtectedUntil == nil || !keep.ProtectedUntil.After(time.Now()) {
+		return ErrKeepNotActive
+	}
+
+	// A queued row would keep its old, possibly past, delete date: drop it like
+	// an expired protection does, so the delay starts over.
+	queued, err := e.liveMediaByJellyfinID(ctx)
+	if err != nil {
+		return err
+	}
+	if media, ok := queued[keep.JellyfinID]; ok && isProtected(media) {
+		media.DBDeleteReason = database.DBDeleteReasonProtectionExpired
+		if err := e.db.DeleteMediaItem(ctx, &media); err != nil {
+			return err
+		}
+	}
+
+	keep.Status = database.RequestStatusEnded
+	if err := e.db.UpdateLibraryKeep(ctx, keep); err != nil {
+		return err
+	}
+	log.Info("Protection ended", "title", keep.Title, "adminID", adminID)
+	return nil
+}
+
+// denyPendingLibraryKeeps settles the keep requests an approved deletion contradicts.
+func (e *Engine) denyPendingLibraryKeeps(ctx context.Context, jellyfinID string) error {
+	pending, err := e.db.GetPendingLibraryKeeps(ctx)
+	if err != nil {
+		return err
+	}
+	for i := range pending {
+		if pending[i].JellyfinID != jellyfinID {
+			continue
+		}
+		pending[i].Status = database.RequestStatusDenied
+		if err := e.db.UpdateLibraryKeep(ctx, &pending[i]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// CancelLibraryKeep withdraws a user's own keep request before a decision.
+func (e *Engine) CancelLibraryKeep(ctx context.Context, userID, keepID uint) error {
+	keep, err := e.db.GetLibraryKeepByID(ctx, keepID)
+	if errors.Is(err, gorm.ErrRecordNotFound) || (err == nil && keep.UserID != userID) {
+		return ErrNotYourRequest
+	}
+	if err != nil {
+		return err
+	}
+	if keep.Status != database.RequestStatusPending {
+		return ErrKeepNotPending
+	}
+	keep.Status = database.RequestStatusCanceled
+	return e.db.UpdateLibraryKeep(ctx, keep)
+}
+
+// CancelDeletionRequest withdraws a user's own deletion request before a decision.
+func (e *Engine) CancelDeletionRequest(ctx context.Context, userID, requestID uint) error {
+	request, err := e.db.GetDeletionRequestByID(ctx, requestID)
+	if errors.Is(err, gorm.ErrRecordNotFound) || (err == nil && request.UserID != userID) {
+		return ErrNotYourRequest
+	}
+	if err != nil {
+		return err
+	}
+	if request.Status != database.RequestStatusPending {
+		return ErrDeletionRequestNotPending
+	}
+	request.Status = database.RequestStatusCanceled
+	return e.db.UpdateDeletionRequest(ctx, request)
+}
+
+// CountPendingLibraryRequests returns how many keep and deletion requests made
+// from the library await an admin decision.
+func (e *Engine) CountPendingLibraryRequests(ctx context.Context) (int, error) {
+	keeps, err := e.db.GetPendingLibraryKeeps(ctx)
+	if err != nil {
+		return 0, err
+	}
+	deletions, err := e.db.GetDeletionRequests(ctx, database.RequestStatusPending)
+	if err != nil {
+		return 0, err
+	}
+	return len(keeps) + len(deletions), nil
+}
+
+// GetPendingLibraryKeeps returns the keep requests awaiting an admin decision.
+func (e *Engine) GetPendingLibraryKeeps(ctx context.Context) ([]database.LibraryKeep, error) {
+	return e.db.GetPendingLibraryKeeps(ctx)
+}
+
+// GetRecentLibraryKeeps returns the latest decided keep requests.
+func (e *Engine) GetRecentLibraryKeeps(ctx context.Context, limit int) ([]database.LibraryKeep, error) {
+	return e.db.GetRecentSettledLibraryKeeps(ctx, limit)
+}
+
+// GetUserLibraryKeeps returns a user's keep requests. Those for queued items
+// come last and have no ID: they live on the media row.
+func (e *Engine) GetUserLibraryKeeps(ctx context.Context, userID uint) ([]database.LibraryKeep, error) {
+	keeps, err := e.db.GetLibraryKeepsByUser(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	media, err := e.db.GetMediaItems(ctx, true)
+	if err != nil {
+		return nil, err
+	}
+	for _, m := range media {
+		if m.Request.ID == 0 || m.Request.UserID != userID {
+			continue
+		}
+		keeps = append(keeps, database.LibraryKeep{
+			JellyfinID:     m.JellyfinID,
+			Title:          m.Title,
+			Year:           m.Year,
+			MediaType:      m.MediaType,
+			LibraryName:    m.LibraryName,
+			Status:         m.Request.Status,
+			ProtectedUntil: m.ProtectedUntil,
+			UserID:         userID,
+			Model:          gorm.Model{CreatedAt: m.Request.CreatedAt},
+		})
+	}
+	return keeps, nil
+}
