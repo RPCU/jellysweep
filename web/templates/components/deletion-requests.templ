@@ -127,7 +127,7 @@ templ DeletionRequestTab(isAdmin bool) {
 				items.set(item.jellyfinId, item);
 				const badges = [];
 				const buttons = [];
-				const button = (kind, label, classes) => '<button type="button" class="' + classes + ' text-sm flex-1 min-w-0 px-2 justify-center" data-request="' + kind +
+				const button = (kind, label, classes) => '<button type="button" class="' + classes + ' text-sm flex-auto px-2 justify-center" data-request="' + kind +
 					'" data-id="' + esc(item.jellyfinId) + '" data-title="' + esc(item.title) + '" aria-label="' + label + ' ' + esc(item.title) + '">' + label + '</button>';
 				if (item.protected) {
 					badges.push(badge(item.forever ? 'Protected forever' : 'Protected until ' + new Date(item.protectedUntil).toLocaleDateString(), 'bg-green-900 text-green-200'));
