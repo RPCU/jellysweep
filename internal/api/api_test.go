@@ -456,13 +456,10 @@ func TestAdminMarkMediaEndpoints(t *testing.T) {
 	require.True(t, got.Unkeepable)
 	require.Nil(t, got.ProtectedUntil)
 
-	// No arr is configured, so keep-forever cannot set the ignore tag: the
-	// request fails and the row must survive.
 	resp, body := admin.postJSON("/admin/api/media/"+id+"/keep-forever", nil)
-	require.Equal(t, http.StatusBadRequest, resp.StatusCode)
-	require.Equal(t, false, body["success"])
+	require.Equal(t, http.StatusOK, resp.StatusCode, body)
 	_, err = f.db.GetMediaItemByID(t.Context(), media.ID)
-	require.NoError(t, err)
+	require.Error(t, err, "it left the queue")
 
 	for _, action := range []string{"keep", "delete", "keep-forever"} {
 		resp, _ = admin.postJSON("/admin/api/media/abc/"+action, nil)

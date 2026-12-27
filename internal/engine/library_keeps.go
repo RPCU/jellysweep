@@ -27,6 +27,14 @@ var (
 	ErrNotYourRequest = errors.New("this is not your request")
 )
 
+// foreverUntil is the end of a protection that never ends by itself.
+var foreverUntil = time.Date(9999, time.December, 31, 0, 0, 0, 0, time.UTC)
+
+// IsForever tells a protection without an end from one that runs out.
+func IsForever(until *time.Time) bool {
+	return until != nil && until.Year() >= foreverUntil.Year()
+}
+
 func providerKey(mediaType database.MediaType, tmdbID, tvdbID string) string {
 	kind, id := "tmdb", tmdbID
 	if mediaType == database.MediaTypeTV {
@@ -170,14 +178,18 @@ func (e *Engine) notifyDiscordKeep(ctx context.Context, r discord.KeepRequest) {
 	}
 }
 
-// approveLibraryKeep protects the item for its library's protection period and
-// settles the deletion requests it contradicts.
+// approveLibraryKeep protects the item for its library's protection period.
 func (e *Engine) approveLibraryKeep(ctx context.Context, keep *database.LibraryKeep) error {
 	libraryConfig := e.cfg.GetLibraryConfig(keep.LibraryName)
 	if libraryConfig == nil {
 		return fmt.Errorf("library config not found for library: %s", keep.LibraryName)
 	}
-	until := time.Now().Add(time.Hour * 24 * time.Duration(libraryConfig.GetProtectionPeriod()))
+	return e.protectLibraryKeep(ctx, keep, time.Now().Add(time.Hour*24*time.Duration(libraryConfig.GetProtectionPeriod())))
+}
+
+// protectLibraryKeep protects the item until then and settles the deletion
+// requests that contradicts.
+func (e *Engine) protectLibraryKeep(ctx context.Context, keep *database.LibraryKeep, until time.Time) error {
 	keep.Status = database.RequestStatusApproved
 	keep.ProtectedUntil = &until
 	if err := e.db.UpdateLibraryKeep(ctx, keep); err != nil {
@@ -211,8 +223,18 @@ func (e *Engine) approveLibraryKeep(ctx context.Context, keep *database.LibraryK
 	return nil
 }
 
-// HandleLibraryKeep approves or denies a pending keep request.
-func (e *Engine) HandleLibraryKeep(ctx context.Context, adminID, keepID uint, accept bool) error {
+// KeepDecision is an admin's answer to a keep request.
+type KeepDecision int
+
+// The answers.
+const (
+	KeepDecisionDecline KeepDecision = iota
+	KeepDecisionAccept               // for the library's protection period
+	KeepDecisionForever
+)
+
+// HandleLibraryKeep answers a pending keep request.
+func (e *Engine) HandleLibraryKeep(ctx context.Context, adminID, keepID uint, decision KeepDecision) error {
 	keep, err := e.db.GetLibraryKeepByID(ctx, keepID)
 	if err != nil {
 		return err
@@ -220,9 +242,12 @@ func (e *Engine) HandleLibraryKeep(ctx context.Context, adminID, keepID uint, ac
 	if keep.Status != database.RequestStatusPending {
 		return ErrKeepNotPending
 	}
-	if accept {
+	switch decision {
+	case KeepDecisionForever:
+		err = e.protectForever(ctx, adminID, keep)
+	case KeepDecisionAccept:
 		err = e.approveLibraryKeep(ctx, keep)
-	} else {
+	case KeepDecisionDecline:
 		keep.Status = database.RequestStatusDenied
 		err = e.db.UpdateLibraryKeep(ctx, keep)
 	}
@@ -232,11 +257,96 @@ func (e *Engine) HandleLibraryKeep(ctx context.Context, adminID, keepID uint, ac
 	log.Info("Keep request decided", "title", keep.Title, "status", keep.Status, "adminID", adminID)
 
 	if e.webpush != nil && keep.User.Username != "" {
-		if err := e.webpush.SendKeepRequestNotification(ctx, keep.User.Username, keep.Title, string(keep.MediaType), accept); err != nil {
+		if err := e.webpush.SendKeepRequestNotification(ctx, keep.User.Username, keep.Title, string(keep.MediaType), decision != KeepDecisionDecline); err != nil {
 			log.Error("failed to send webpush notification", "error", err)
 		}
 	}
 	return nil
+}
+
+// KeepForever protects a library item without an end, in the deletion queue or
+// not. A waiting keep request for it is approved. EndLibraryKeep undoes it.
+func (e *Engine) KeepForever(ctx context.Context, jellyfinID string, adminID uint) error {
+	queued, err := e.liveMediaByJellyfinID(ctx)
+	if err != nil {
+		return err
+	}
+	keep := &database.LibraryKeep{JellyfinID: jellyfinID, Status: database.RequestStatusPending, UserID: adminID}
+	media, isQueued := queued[jellyfinID]
+	if isQueued {
+		keep.LibraryName, keep.Title, keep.Year, keep.MediaType = media.LibraryName, media.Title, media.Year, media.MediaType
+		keep.ProviderKey = providerKey(media.MediaType, idString(media.TmdbId), idString(media.TvdbId))
+		if media.Request.ID != 0 {
+			keep.UserID = media.Request.UserID // stays in that person's list
+		}
+	} else {
+		item, err := e.jellyfin.GetLibraryItem(ctx, jellyfinID)
+		if err != nil {
+			return fmt.Errorf("failed to look up item in jellyfin: %w", err)
+		}
+		if item == nil {
+			return ErrItemNotInLibrary
+		}
+		keep.LibraryName, keep.Title, keep.Year = item.ParentLibraryName, item.GetName(), item.GetProductionYear()
+		keep.MediaType, keep.ProviderKey = mediaTypeFromKind(item.GetType()), jellyfinProviderKey(*item)
+	}
+
+	if isQueued && media.Request.ID != 0 && media.Request.Status == database.RequestStatusPending {
+		if err := e.HandleKeepRequest(ctx, adminID, media.ID, true); err != nil {
+			return err
+		}
+	}
+
+	// Extend the protection or answer the request there is, instead of adding one.
+	active, err := e.db.GetActiveLibraryKeeps(ctx)
+	if err != nil {
+		return err
+	}
+	pending, err := e.db.GetPendingLibraryKeeps(ctx)
+	if err != nil {
+		return err
+	}
+	switch existing, asked := findKeep(active, jellyfinID, keep.ProviderKey), findKeep(pending, jellyfinID, keep.ProviderKey); {
+	case existing != nil && IsForever(existing.ProtectedUntil):
+		return ErrItemProtected
+	case existing != nil:
+		keep = existing
+	case asked != nil:
+		return e.HandleLibraryKeep(ctx, adminID, asked.ID, KeepDecisionForever)
+	default:
+		if err := e.db.CreateLibraryKeep(ctx, keep); err != nil {
+			return err
+		}
+	}
+	return e.protectForever(ctx, adminID, keep)
+}
+
+// protectForever makes a keep endless and takes its item out of the queue.
+func (e *Engine) protectForever(ctx context.Context, adminID uint, keep *database.LibraryKeep) error {
+	if err := e.protectLibraryKeep(ctx, keep, foreverUntil); err != nil {
+		return err
+	}
+	log.Info("Protected forever", "title", keep.Title, "adminID", adminID)
+	queued, err := e.liveMediaByJellyfinID(ctx)
+	if err != nil {
+		return err
+	}
+	media, ok := queued[keep.JellyfinID]
+	if !ok {
+		return nil
+	}
+	media.DBDeleteReason = database.DBDeleteReasonKeepForever
+	if err := e.db.DeleteMediaItem(ctx, &media); err != nil {
+		return err
+	}
+	return e.CreateKeepForeverEvent(ctx, adminID, &media)
+}
+
+func idString(id *int32) string {
+	if id == nil {
+		return ""
+	}
+	return strconv.Itoa(int(*id))
 }
 
 // EndLibraryKeep ends an approved keep's protection early. The filters look at

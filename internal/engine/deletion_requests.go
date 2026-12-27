@@ -77,6 +77,10 @@ type LibraryItem struct {
 	KeepRequested bool `json:"keepRequested"`
 	// ProtectedUntil is set when a keep request protects the item.
 	ProtectedUntil *time.Time `json:"protectedUntil,omitempty"`
+	// Forever is set when that protection has no end.
+	Forever bool `json:"forever"`
+	// KeepID is what an admin ends the protection with, if it can be ended.
+	KeepID uint `json:"keepId,omitempty"`
 }
 
 func mediaTypeFromKind(kind jellyfinAPI.BaseItemKind) database.MediaType {
@@ -188,9 +192,10 @@ func (e *Engine) BrowseLibrary(ctx context.Context, q LibraryQuery) (*LibraryPag
 		}
 		_, li.Requested = requested[li.JellyfinID]
 		key := jellyfinProviderKey(item)
-		if keep := findKeep(kept, li.JellyfinID, key); keep != nil && !li.Scheduled {
-			li.Protected, li.ProtectedUntil = true, keep.ProtectedUntil
+		if keep := findKeep(kept, li.JellyfinID, key); keep != nil && (!li.Scheduled || li.Protected) {
+			li.Protected, li.ProtectedUntil, li.KeepID = true, keep.ProtectedUntil, keep.ID
 		}
+		li.Forever = li.Protected && IsForever(li.ProtectedUntil)
 		if findKeep(keepRequested, li.JellyfinID, key) != nil {
 			li.KeepRequested = true
 		}

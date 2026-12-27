@@ -164,6 +164,8 @@ func (s *Server) setupAdminRoutes() {
 	adminAPI.POST("/deletion-requests/:id/decline", h.DeclineDeletionRequest)
 	adminAPI.GET("/library-keeps", h.GetLibraryKeeps)
 	adminAPI.POST("/library-keeps/:id/accept", h.AcceptLibraryKeep)
+	adminAPI.POST("/library-keeps/:id/forever", h.AcceptLibraryKeepForever)
+	adminAPI.POST("/library/:jellyfinId/keep-forever", h.KeepForever)
 	adminAPI.POST("/library-keeps/:id/decline", h.DeclineLibraryKeep)
 	adminAPI.POST("/library-keeps/:id/end", h.EndLibraryKeep)
 	adminAPI.POST("/media/:id/keep", h.MarkMediaAsProtected)

@@ -40,8 +40,8 @@ func TestLibraryKeepProtectsUntilItExpires(t *testing.T) {
 	require.ErrorIs(t, err, ErrKeepAlreadyRequested)
 
 	keep := h.libraryKeep(movie)
-	require.NoError(t, h.e.HandleLibraryKeep(t.Context(), h.admin.ID, keep.ID, true))
-	require.ErrorIs(t, h.e.HandleLibraryKeep(t.Context(), h.admin.ID, keep.ID, false), ErrKeepNotPending)
+	require.NoError(t, h.e.HandleLibraryKeep(t.Context(), h.admin.ID, keep.ID, KeepDecisionAccept))
+	require.ErrorIs(t, h.e.HandleLibraryKeep(t.Context(), h.admin.ID, keep.ID, KeepDecisionDecline), ErrKeepNotPending)
 	period := time.Duration(h.cfg.GetLibraryConfig("Movies").GetProtectionPeriod()) * 24 * time.Hour
 	require.WithinDuration(t, time.Now().Add(period), *h.libraryKeep(movie).ProtectedUntil, time.Minute)
 
@@ -99,7 +99,7 @@ func TestLibraryKeepDeniedAndCanceled(t *testing.T) {
 
 	_, err = h.requestLibraryKeep(movie, false)
 	require.NoError(t, err)
-	require.NoError(t, h.e.HandleLibraryKeep(t.Context(), h.admin.ID, h.libraryKeep(movie).ID, false))
+	require.NoError(t, h.e.HandleLibraryKeep(t.Context(), h.admin.ID, h.libraryKeep(movie).ID, KeepDecisionDecline))
 
 	h.mustRunCleanup()
 	h.assertMarked(movie)
@@ -142,7 +142,7 @@ func TestLibraryKeepApprovedAfterQueueingThenEnded(t *testing.T) {
 	h.assertMarked(movie)
 
 	keep := h.libraryKeep(movie)
-	require.NoError(t, h.e.HandleLibraryKeep(t.Context(), h.admin.ID, keep.ID, true))
+	require.NoError(t, h.e.HandleLibraryKeep(t.Context(), h.admin.ID, keep.ID, KeepDecisionAccept))
 	h.elapseDeleteDelay(movie)
 	h.mustRunCleanup()
 	h.assertNotDeletedAnywhere(movie)
@@ -184,7 +184,7 @@ func TestLibraryKeepAgainstDeletionRequest(t *testing.T) {
 		require.False(t, autoApproved, "someone wants to keep it")
 	}
 
-	require.NoError(t, h.e.HandleLibraryKeep(t.Context(), h.admin.ID, h.libraryKeep(kept).ID, true))
+	require.NoError(t, h.e.HandleLibraryKeep(t.Context(), h.admin.ID, h.libraryKeep(kept).ID, KeepDecisionAccept))
 	require.Equal(t, database.RequestStatusDenied, h.deletionRequest(kept).Status)
 
 	require.NoError(t, h.e.HandleDeletionRequest(t.Context(), h.admin.ID, h.deletionRequest(deleted).ID, true))
@@ -204,4 +204,50 @@ func TestCancelDeletionRequest(t *testing.T) {
 	require.ErrorIs(t, h.e.CancelDeletionRequest(t.Context(), h.admin.ID, id), ErrNotYourRequest)
 	require.NoError(t, h.e.CancelDeletionRequest(t.Context(), h.user.ID, id))
 	require.ErrorIs(t, h.e.HandleDeletionRequest(t.Context(), h.admin.ID, id, true), ErrDeletionRequestNotPending)
+}
+
+// Forever has no end but an admin's, wherever the title was before.
+func TestKeepForever(t *testing.T) {
+	h := newHarness(t)
+	plain := h.addMovie("Plain Movie")
+	asked := h.addMovie("Asked Movie")
+	short := h.addMovie("Briefly Kept Movie")
+	queued := h.addMovie("Queued Movie")
+
+	_, err := h.requestLibraryKeep(asked, false)
+	require.NoError(t, err)
+	_, err = h.requestLibraryKeep(short, true)
+	require.NoError(t, err)
+	h.e.cfg.Libraries["Movies"].Filter.ExcludeTags = nil
+	h.mustRunCleanup()
+	h.assertMarked(queued)
+	_, err = h.requestLibraryKeep(queued, false) // on the queued row
+	require.NoError(t, err)
+
+	for _, movie := range []*mediaRef{plain, asked, short, queued} {
+		require.NoError(t, h.e.KeepForever(t.Context(), movie.jellyfinID, h.admin.ID), movie.title)
+		require.ErrorIs(t, h.e.KeepForever(t.Context(), movie.jellyfinID, h.admin.ID), ErrItemProtected)
+	}
+	h.mustRunCleanup()
+	page, err := h.e.BrowseLibrary(t.Context(), LibraryQuery{})
+	require.NoError(t, err)
+	for _, item := range page.Items {
+		require.True(t, item.Forever, item.Title)
+		require.False(t, item.Scheduled, item.Title)
+		require.NotZero(t, item.KeepID, item.Title)
+	}
+	for _, movie := range []*mediaRef{plain, asked, short, queued} {
+		h.assertNotMarked(movie)
+	}
+	pending, err := h.e.CountPendingLibraryRequests(t.Context())
+	require.NoError(t, err)
+	require.Zero(t, pending)
+	mine, err := h.e.GetUserLibraryKeeps(t.Context(), h.user.ID)
+	require.NoError(t, err)
+	require.Len(t, mine, 2, "the people who asked still see it")
+
+	require.NoError(t, h.e.EndLibraryKeep(t.Context(), h.admin.ID, h.libraryKeep(plain).ID))
+	h.mustRunCleanup()
+	h.assertMarked(plain)
+	h.assertNotMarked(queued)
 }

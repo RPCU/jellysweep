@@ -177,20 +177,11 @@ func TestMarkMediaAsKeepForever(t *testing.T) {
 
 	require.NoError(t, f.e.MarkMediaAsKeepForever(t.Context(), media.ID, f.admin.ID))
 
-	require.Equal(t, []int32{42}, f.radarr.ignored, "ignore tag must be set in the arr")
+	keeps, err := f.db.GetActiveLibraryKeeps(t.Context())
+	require.NoError(t, err)
+	require.Len(t, keeps, 1)
+	require.True(t, IsForever(keeps[0].ProtectedUntil))
 
 	requireTombstone(t, f.gdb, media.ID, database.DBDeleteReasonKeepForever)
 	requireHistory(t, f.db, media.JellyfinID, database.HistoryEventKeepForever)
-}
-
-func TestMarkMediaAsKeepForeverArrFailureKeepsRow(t *testing.T) {
-	f := newKeepFixture(t)
-	f.e.radarr = nil // arr unavailable -> ignore tag cannot be written
-	media := createMedia(t, f.db, database.Media{Title: "Forever Movie", ArrID: 42})
-
-	require.Error(t, f.e.MarkMediaAsKeepForever(t.Context(), media.ID, f.admin.ID))
-
-	var live database.Media
-	require.NoError(t, f.gdb.First(&live, media.ID).Error,
-		"row must survive when the ignore tag could not be written")
 }

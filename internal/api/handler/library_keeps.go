@@ -24,6 +24,7 @@ type libraryKeepItem struct {
 	Username       string     `json:"username,omitempty"`
 	CreatedAt      time.Time  `json:"createdAt"`
 	ProtectedUntil *time.Time `json:"protectedUntil,omitempty"`
+	Forever        bool       `json:"forever,omitempty"`
 }
 
 func toLibraryKeepItems(keeps []database.LibraryKeep, withUser bool) []libraryKeepItem {
@@ -39,6 +40,7 @@ func toLibraryKeepItems(keeps []database.LibraryKeep, withUser bool) []libraryKe
 			Status:         string(k.Status),
 			CreatedAt:      k.CreatedAt,
 			ProtectedUntil: k.ProtectedUntil,
+			Forever:        engine.IsForever(k.ProtectedUntil),
 		}
 		if withUser {
 			item.Username = k.User.Username
@@ -123,14 +125,40 @@ func (h *AdminHandler) GetLibraryKeeps(c *gin.Context) {
 // AcceptLibraryKeep approves a keep request.
 func (h *AdminHandler) AcceptLibraryKeep(c *gin.Context) {
 	h.changeLibraryKeep(c, "Protected: it will not be picked for deletion", func(c *gin.Context, adminID, id uint) error {
-		return h.engine.HandleLibraryKeep(c.Request.Context(), adminID, id, true)
+		return h.engine.HandleLibraryKeep(c.Request.Context(), adminID, id, engine.KeepDecisionAccept)
 	})
+}
+
+// AcceptLibraryKeepForever approves a keep request without an end.
+func (h *AdminHandler) AcceptLibraryKeepForever(c *gin.Context) {
+	h.changeLibraryKeep(c, "Protected forever", func(c *gin.Context, adminID, id uint) error {
+		return h.engine.HandleLibraryKeep(c.Request.Context(), adminID, id, engine.KeepDecisionForever)
+	})
+}
+
+// KeepForever protects any library item without an end.
+func (h *AdminHandler) KeepForever(c *gin.Context) {
+	user := getUser(c)
+	if user == nil {
+		return
+	}
+	switch err := h.engine.KeepForever(c.Request.Context(), c.Param("jellyfinId"), user.ID); {
+	case err == nil:
+		jsonSuccess(c, "Protected forever")
+	case errors.Is(err, engine.ErrItemProtected):
+		jsonError(c, http.StatusConflict, "This is already protected forever")
+	case errors.Is(err, engine.ErrItemNotInLibrary):
+		jsonError(c, http.StatusNotFound, err.Error())
+	default:
+		log.Error("Keep forever failed", "error", err)
+		jsonError(c, http.StatusInternalServerError, "Failed to protect this title")
+	}
 }
 
 // DeclineLibraryKeep denies a keep request.
 func (h *AdminHandler) DeclineLibraryKeep(c *gin.Context) {
 	h.changeLibraryKeep(c, "Keep request declined", func(c *gin.Context, adminID, id uint) error {
-		return h.engine.HandleLibraryKeep(c.Request.Context(), adminID, id, false)
+		return h.engine.HandleLibraryKeep(c.Request.Context(), adminID, id, engine.KeepDecisionDecline)
 	})
 }
 

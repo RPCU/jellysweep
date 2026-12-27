@@ -2,14 +2,19 @@ package components
 
 // DeletionRequestTab lets a user browse or search the libraries and ask to keep
 // or delete any movie or series.
-templ DeletionRequestTab() {
-	<div class="space-y-6">
+templ DeletionRequestTab(isAdmin bool) {
+	<div id="library-tab" class="space-y-6" data-admin?={ isAdmin }>
 		<div class="card-no-hover p-6">
 			<h2 class="text-lg font-semibold text-gray-100">Browse the library</h2>
 			<p class="mt-1 text-sm text-gray-400">
 				<strong class="text-gray-200">Keep</strong> protects a title from being picked for deletion,
 				<strong class="text-gray-200">Delete</strong> asks for one nobody watches to be removed.
-				An admin approves both. Deleted titles go through the usual waiting period first.
+				if isAdmin {
+					<strong class="text-gray-200">Forever</strong> protects it until you end it.
+				} else {
+					An admin approves both.
+				}
+				Deleted titles go through the usual waiting period first.
 			</p>
 			<div class="mt-4 flex flex-col lg:flex-row lg:items-center gap-3">
 				<div id="library-pills" class="flex flex-wrap gap-2"></div>
@@ -115,22 +120,29 @@ templ DeletionRequestTab() {
 				});
 			}
 
+			const items = new Map(); // shown titles, by Jellyfin ID
+			const isAdmin = document.getElementById('library-tab')?.hasAttribute('data-admin');
+
 			function card(item) {
+				items.set(item.jellyfinId, item);
 				const badges = [];
 				const buttons = [];
 				const button = (kind, label, classes) => '<button type="button" class="' + classes + ' text-sm flex-1 min-w-0 px-2 justify-center" data-request="' + kind +
 					'" data-id="' + esc(item.jellyfinId) + '" data-title="' + esc(item.title) + '" aria-label="' + label + ' ' + esc(item.title) + '">' + label + '</button>';
 				if (item.protected) {
-					badges.push(badge('Protected until ' + new Date(item.protectedUntil).toLocaleDateString(), 'bg-green-900 text-green-200'));
+					badges.push(badge(item.forever ? 'Protected forever' : 'Protected until ' + new Date(item.protectedUntil).toLocaleDateString(), 'bg-green-900 text-green-200'));
+					if (isAdmin && !item.forever) buttons.push(button('forever', 'Forever', 'btn-secondary'));
+					if (isAdmin && item.keepId) buttons.push(button('end', 'End', 'btn-secondary').replace('data-request=', 'data-keep-id="' + item.keepId + '" data-request='));
 				} else {
 					if (item.scheduled) badges.push(badge('Leaving ' + new Date(item.deleteAt).toLocaleDateString(), 'bg-red-900 text-red-200'));
 					if (item.requested) badges.push(badge('Deletion requested', 'bg-yellow-900 text-yellow-200'));
 					if (item.keepRequested) badges.push(badge('Keep requested', 'bg-yellow-900 text-yellow-200'));
 					else if (!item.unkeepable) buttons.push(button('keep', 'Keep', 'btn-secondary'));
+					if (isAdmin) buttons.push(button('forever', 'Forever', 'btn-secondary'));
 					if (!item.scheduled && !item.requested) buttons.push(button('delete', 'Delete', 'btn-danger'));
 				}
 				const action = (badges.length ? '<div class="flex flex-wrap gap-1">' + badges.join('') + '</div>' : '') +
-					(buttons.length ? '<div class="flex gap-2 pt-2">' + buttons.join('') + '</div>' : '');
+					(buttons.length ? '<div class="flex flex-wrap gap-2 pt-2">' + buttons.join('') + '</div>' : '');
 				const facts = [];
 				if (item.addedAt) facts.push('Added ' + ago(item.addedAt));
 				facts.push(item.lastPlayed ? 'Watched ' + ago(item.lastPlayed) : 'Never watched');
@@ -200,7 +212,7 @@ templ DeletionRequestTab() {
 						let [label, classes] = labels[request.status] || [request.status, 'bg-gray-700 text-gray-300'];
 						if (request.kind === 'keep' && request.status === 'approved') {
 							const until = new Date(request.protectedUntil);
-							if (until > new Date()) label = 'Protected until ' + until.toLocaleDateString();
+							if (until > new Date()) label = request.forever ? 'Protected forever' : 'Protected until ' + until.toLocaleDateString();
 							else [label, classes] = ['Protection over', 'bg-gray-700 text-gray-300'];
 						}
 						const li = document.createElement('li');
@@ -220,12 +232,26 @@ templ DeletionRequestTab() {
 				const kind = button.getAttribute('data-request');
 				const title = button.getAttribute('data-title');
 				if (kind === 'delete' && !confirm('Ask to delete "' + title + '"? An admin decides, and others can still ask to keep it.')) return;
+				if (kind === 'end' && !confirm('End the protection of "' + title + '"? It can be picked for deletion again.')) return;
 				const label = button.textContent;
 				button.disabled = true;
 				button.textContent = '…';
 				try {
-					const data = await fetchJSON('/api/library/' + encodeURIComponent(button.getAttribute('data-id')) + '/request-' + kind, { method: 'POST' });
+					const id = encodeURIComponent(button.getAttribute('data-id'));
+					const url = {
+						forever: '/admin/api/library/' + id + '/keep-forever',
+						end: '/admin/api/library-keeps/' + button.getAttribute('data-keep-id') + '/end',
+					}[kind] || '/api/library/' + id + '/request-' + kind;
+					const data = await fetchJSON(url, { method: 'POST' });
 					window.showToast(data.message, 'success');
+					if (kind === 'forever' || kind === 'end') {
+						// Other buttons of the card no longer fit: show it as it is now
+						button.closest('.bg-gray-800').replaceWith(card(kind === 'end'
+							? { ...items.get(button.getAttribute('data-id')), protected: false, forever: false, keepId: 0, scheduled: false }
+							: { ...items.get(button.getAttribute('data-id')), protected: true, forever: true, keepId: 0 }));
+						loadMyRequests();
+						return;
+					}
 					button.outerHTML = data.autoApproved && kind === 'keep'
 						? badge('Protected', 'bg-green-900 text-green-200')
 						: badge(kind === 'keep' ? 'Keep requested' : 'Deletion requested', 'bg-yellow-900 text-yellow-200');
@@ -305,7 +331,7 @@ templ AdminDeletionRequests() {
 			<span id="deletion-requests-count" class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-red-900 text-red-200">…</span>
 		</div>
 		<p class="mt-1 text-sm text-gray-400">
-			Kept titles are protected for a while. Approved deletions still wait a few days before they leave.
+			Kept titles are protected for a while, or forever. Approved deletions still wait a few days before they leave.
 			Approving one declines the opposite request.
 		</p>
 		<ul id="admin-deletion-requests" class="mt-3 divide-y divide-gray-700"></ul>
@@ -364,7 +390,8 @@ templ AdminDeletionRequests() {
 						li.innerHTML = describe(r) +
 							'<div class="flex gap-2 shrink-0">' +
 								(r.kind === 'keep'
-									? '<button type="button" class="btn-primary text-sm" data-decision="accept" data-kind="keep" data-request-id="' + r.id + '">Keep it</button>'
+									? '<button type="button" class="btn-primary text-sm" data-decision="accept" data-kind="keep" data-request-id="' + r.id + '">Keep it</button>' +
+										'<button type="button" class="btn-secondary text-sm" data-decision="forever" data-kind="keep" data-request-id="' + r.id + '">Forever</button>'
 									: '<button type="button" class="btn-danger text-sm" data-decision="accept" data-kind="delete" data-request-id="' + r.id + '">Approve deletion</button>') +
 								'<button type="button" class="btn-secondary text-sm" data-decision="decline" data-kind="' + r.kind + '" data-request-id="' + r.id + '">Decline</button>' +
 							'</div>';
@@ -384,7 +411,7 @@ templ AdminDeletionRequests() {
 					if (r.kind === 'keep' && r.status === 'approved') {
 						const until = new Date(r.protectedUntil);
 						if (until > new Date()) {
-							label = 'Protected until ' + until.toLocaleDateString();
+							label = r.forever ? 'Protected forever' : 'Protected until ' + until.toLocaleDateString();
 							end = '<button type="button" class="btn-secondary text-sm" data-decision="end" data-kind="keep" data-request-id="' + r.id + '">End protection</button>';
 						} else {
 							[label, classes] = ['Protection over', 'bg-gray-700 text-gray-300'];

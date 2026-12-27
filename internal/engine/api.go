@@ -179,34 +179,6 @@ func (e *Engine) GetWebPushClient() *webpush.Client {
 	return e.webpush
 }
 
-// addIgnoreTag adds a jellysweep-ignore tag to the specified media item.
-func (e *Engine) addIgnoreTag(ctx context.Context, media *database.Media) error {
-	switch media.MediaType {
-	case database.MediaTypeMovie:
-		if e.radarr == nil {
-			log.Warn("Radarr client not available, cannot add ignore tag", "mediaID", media.ID, "title", media.Title)
-			return fmt.Errorf("radarr client not available")
-		}
-		if err := e.radarr.ResetAllTagsAndAddIgnore(ctx, media.ArrID); err != nil {
-			log.Error("Failed to add ignore tag in radarr", "mediaID", media.ID, "title", media.Title, "error", err)
-			return err
-		}
-	case database.MediaTypeTV:
-		if e.sonarr == nil {
-			log.Warn("Sonarr client not available, cannot add ignore tag", "mediaID", media.ID, "title", media.Title)
-			return fmt.Errorf("sonarr client not available")
-		}
-		if err := e.sonarr.ResetAllTagsAndAddIgnore(ctx, media.ArrID); err != nil {
-			log.Error("Failed to add ignore tag in sonarr", "mediaID", media.ID, "title", media.Title, "error", err)
-			return err
-		}
-	default:
-		return fmt.Errorf("unsupported media type: %s", media.MediaType)
-	}
-
-	return nil
-}
-
 // GetMediaItems retrieves all media items from the database.
 func (e *Engine) GetMediaItems(ctx context.Context, includeProtected bool) ([]database.Media, error) {
 	return e.db.GetMediaItems(ctx, includeProtected)
@@ -286,31 +258,14 @@ func (e *Engine) MarkMediaAsUnkeepable(ctx context.Context, mediaID uint, adminI
 	return nil
 }
 
-// MarkMediaAsKeepForever removes the media item from the database and adds an ignore tag.
+// MarkMediaAsKeepForever protects a queued item without an end.
 func (e *Engine) MarkMediaAsKeepForever(ctx context.Context, mediaID uint, adminID uint) error {
 	media, err := e.db.GetMediaItemByID(ctx, mediaID)
 	if err != nil {
 		log.Error("Failed to get media item by ID", "mediaID", mediaID, "error", err)
 		return fmt.Errorf("database error: %w", err)
 	}
-
-	if err := e.addIgnoreTag(ctx, media); err != nil {
-		log.Error("Failed to add ignore tag", "mediaID", mediaID, "error", err)
-		return fmt.Errorf("engine error: %w", err)
-	}
-
-	media.DBDeleteReason = database.DBDeleteReasonKeepForever
-	if err := e.db.DeleteMediaItem(ctx, media); err != nil {
-		log.Error("Failed to delete media item", "mediaID", mediaID, "error", err)
-		return fmt.Errorf("database error: %w", err)
-	}
-
-	if err := e.CreateKeepForeverEvent(ctx, adminID, media); err != nil {
-		log.Error("Failed to create keep forever event", "mediaID", mediaID, "error", err)
-		return fmt.Errorf("database error: %w", err)
-	}
-
-	return nil
+	return e.KeepForever(ctx, media.JellyfinID, adminID)
 }
 
 // GetHistoryEvents retrieves paginated history events.

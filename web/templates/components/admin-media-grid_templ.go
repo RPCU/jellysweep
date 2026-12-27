@@ -407,8 +407,8 @@ func getAdminMediaUniqueTypes(items []models.AdminMediaItem) []models.MediaType 
 
 func AdminKeepRequestGridScript() templ.ComponentScript {
 	return templ.ComponentScript{
-		Name: `__templ_AdminKeepRequestGridScript_b2b2`,
-		Function: `function __templ_AdminKeepRequestGridScript_b2b2(){class AdminKeepRequestGridManager extends MediaGridManager {
+		Name: `__templ_AdminKeepRequestGridScript_8192`,
+		Function: `function __templ_AdminKeepRequestGridScript_8192(){class AdminKeepRequestGridManager extends MediaGridManager {
 		constructor(containerId, options = {}) {
 			super(containerId, options);
 		}
@@ -499,6 +499,11 @@ func AdminKeepRequestGridScript() templ.ComponentScript {
 					this.handleItemAction(item.id, 'accept', div).catch(() => {
 						this.resetButton(target, originalContent);
 					});
+				} else if (target.classList.contains('request-forever-btn')) {
+					const originalContent = this.setButtonLoading(target, 'Saving…');
+					this.handleItemAction(item.id, 'forever', div).catch(() => {
+						this.resetButton(target, originalContent);
+					});
 				} else if (target.classList.contains('decline-btn')) {
 					const originalContent = this.setButtonLoading(target, 'Declining...');
 					this.handleItemAction(item.id, 'decline', div).catch(() => {
@@ -564,7 +569,7 @@ func AdminKeepRequestGridScript() templ.ComponentScript {
 									</div>
 								</div>
 							</div>
-							<div class="mt-4 flex gap-2">
+							<div class="mt-4 flex flex-wrap gap-2">
 								<button
 									id="accept-desktop-${this.escapeHtml(item.id)}"
 									data-media-id="${this.escapeHtml(item.id)}"
@@ -574,6 +579,14 @@ func AdminKeepRequestGridScript() templ.ComponentScript {
 										<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
 									</svg>
 									Accept
+								</button>
+								<button
+									id="request-forever-desktop-${this.escapeHtml(item.id)}"
+									data-media-id="${this.escapeHtml(item.id)}"
+									title="Never picked for deletion again"
+									class="admin-action-btn request-forever-btn btn-secondary flex-1 min-w-0 inline-flex items-center justify-center px-2 text-sm"
+								>
+									Forever
 								</button>
 								<button
 									id="decline-desktop-${this.escapeHtml(item.id)}"
@@ -644,6 +657,14 @@ func AdminKeepRequestGridScript() templ.ComponentScript {
 											<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
 										</svg>
 										Accept
+									</button>
+									<button
+										id="request-forever-mobile-${this.escapeHtml(item.id)}"
+										data-media-id="${this.escapeHtml(item.id)}"
+										title="Never picked for deletion again"
+										class="admin-action-btn request-forever-btn btn-secondary flex-1 min-w-0 inline-flex items-center justify-center px-2 text-sm"
+									>
+										Forever
 									</button>
 									<button
 										id="decline-mobile-${this.escapeHtml(item.id)}"
@@ -739,6 +760,12 @@ func AdminKeepRequestGridScript() templ.ComponentScript {
 						showProgress: true
 					});
 					break;
+				case 'forever':
+					apiPromise = window.makeApiRequestEnhanced(` + "`" + `/admin/api/media/${mediaId}/keep-forever` + "`" + `, {
+						method: 'POST',
+						showProgress: true
+					});
+					break;
 				case 'decline':
 					apiPromise = window.makeApiRequestEnhanced(` + "`" + `/admin/api/keep-requests/${mediaId}/decline` + "`" + `, {
 						method: 'POST',
@@ -754,7 +781,7 @@ func AdminKeepRequestGridScript() templ.ComponentScript {
 				if (data && data.success) {
 					// Show success toast and update pending count
 					if (window.showToast) {
-						const actionText = action === 'accept' ? 'accepted' : 'declined';
+						const actionText = { accept: 'accepted', forever: 'accepted forever' }[action] || 'declined';
 						window.showToast(` + "`" + `Keep request ${actionText} successfully` + "`" + `, 'success');
 					}
 					if (window.updatePendingCount) {
@@ -762,7 +789,7 @@ func AdminKeepRequestGridScript() templ.ComponentScript {
 					}
 
 					// Use the base class removeItem method which handles both data removal and animation
-					const animationType = action === 'accept' ? 'swipe-right' : 'swipe-left';
+					const animationType = action === 'decline' ? 'swipe-left' : 'swipe-right';
 					return this.removeItem(mediaId, animationType);
 				} else {
 					throw new Error(data?.error || 'Unknown error');
@@ -879,8 +906,8 @@ func AdminKeepRequestGridScript() templ.ComponentScript {
 		}
 	});
 }`,
-		Call:       templ.SafeScript(`__templ_AdminKeepRequestGridScript_b2b2`),
-		CallInline: templ.SafeScriptInline(`__templ_AdminKeepRequestGridScript_b2b2`),
+		Call:       templ.SafeScript(`__templ_AdminKeepRequestGridScript_8192`),
+		CallInline: templ.SafeScriptInline(`__templ_AdminKeepRequestGridScript_8192`),
 	}
 }
 

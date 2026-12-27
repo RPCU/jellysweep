@@ -155,8 +155,7 @@ func (h *AdminHandler) MarkMediaAsUnkeepable(c *gin.Context) {
 	jsonSuccess(c, "Media marked for deletion successfully")
 }
 
-// MarkMediaAsKeepForever removes the media item from the database.
-// It also adds a "jellysweep-ignore" tag to the media item in Sonarr/Radarr to prevent it from being re-added.
+// MarkMediaAsKeepForever protects a queued media item without an end.
 func (h *AdminHandler) MarkMediaAsKeepForever(c *gin.Context) {
 	user := getUser(c)
 	if user == nil {

@@ -364,6 +364,11 @@ script AdminKeepRequestGridScript() {
 					this.handleItemAction(item.id, 'accept', div).catch(() => {
 						this.resetButton(target, originalContent);
 					});
+				} else if (target.classList.contains('request-forever-btn')) {
+					const originalContent = this.setButtonLoading(target, 'Saving…');
+					this.handleItemAction(item.id, 'forever', div).catch(() => {
+						this.resetButton(target, originalContent);
+					});
 				} else if (target.classList.contains('decline-btn')) {
 					const originalContent = this.setButtonLoading(target, 'Declining...');
 					this.handleItemAction(item.id, 'decline', div).catch(() => {
@@ -429,7 +434,7 @@ script AdminKeepRequestGridScript() {
 									</div>
 								</div>
 							</div>
-							<div class="mt-4 flex gap-2">
+							<div class="mt-4 flex flex-wrap gap-2">
 								<button
 									id="accept-desktop-${this.escapeHtml(item.id)}"
 									data-media-id="${this.escapeHtml(item.id)}"
@@ -439,6 +444,14 @@ script AdminKeepRequestGridScript() {
 										<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
 									</svg>
 									Accept
+								</button>
+								<button
+									id="request-forever-desktop-${this.escapeHtml(item.id)}"
+									data-media-id="${this.escapeHtml(item.id)}"
+									title="Never picked for deletion again"
+									class="admin-action-btn request-forever-btn btn-secondary flex-1 min-w-0 inline-flex items-center justify-center px-2 text-sm"
+								>
+									Forever
 								</button>
 								<button
 									id="decline-desktop-${this.escapeHtml(item.id)}"
@@ -509,6 +522,14 @@ script AdminKeepRequestGridScript() {
 											<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
 										</svg>
 										Accept
+									</button>
+									<button
+										id="request-forever-mobile-${this.escapeHtml(item.id)}"
+										data-media-id="${this.escapeHtml(item.id)}"
+										title="Never picked for deletion again"
+										class="admin-action-btn request-forever-btn btn-secondary flex-1 min-w-0 inline-flex items-center justify-center px-2 text-sm"
+									>
+										Forever
 									</button>
 									<button
 										id="decline-mobile-${this.escapeHtml(item.id)}"
@@ -604,6 +625,12 @@ script AdminKeepRequestGridScript() {
 						showProgress: true
 					});
 					break;
+				case 'forever':
+					apiPromise = window.makeApiRequestEnhanced(`/admin/api/media/${mediaId}/keep-forever`, {
+						method: 'POST',
+						showProgress: true
+					});
+					break;
 				case 'decline':
 					apiPromise = window.makeApiRequestEnhanced(`/admin/api/keep-requests/${mediaId}/decline`, {
 						method: 'POST',
@@ -619,7 +646,7 @@ script AdminKeepRequestGridScript() {
 				if (data && data.success) {
 					// Show success toast and update pending count
 					if (window.showToast) {
-						const actionText = action === 'accept' ? 'accepted' : 'declined';
+						const actionText = { accept: 'accepted', forever: 'accepted forever' }[action] || 'declined';
 						window.showToast(`Keep request ${actionText} successfully`, 'success');
 					}
 					if (window.updatePendingCount) {
@@ -627,7 +654,7 @@ script AdminKeepRequestGridScript() {
 					}
 
 					// Use the base class removeItem method which handles both data removal and animation
-					const animationType = action === 'accept' ? 'swipe-right' : 'swipe-left';
+					const animationType = action === 'decline' ? 'swipe-left' : 'swipe-right';
 					return this.removeItem(mediaId, animationType);
 				} else {
 					throw new Error(data?.error || 'Unknown error');

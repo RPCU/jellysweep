@@ -165,7 +165,7 @@ func DashboardContent(user *models.User, mediaItems []models.UserMediaItem) temp
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = DashboardTabs(mediaItems).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = DashboardTabs(mediaItems, user != nil && user.IsAdmin).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -226,7 +226,7 @@ func DashboardContent(user *models.User, mediaItems []models.UserMediaItem) temp
 }
 
 // DashboardTabs creates the tab interface for the dashboard
-func DashboardTabs(mediaItems []models.UserMediaItem) templ.Component {
+func DashboardTabs(mediaItems []models.UserMediaItem, isAdmin bool) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -325,7 +325,7 @@ func DashboardTabs(mediaItems []models.UserMediaItem) templ.Component {
 					}()
 				}
 				ctx = templ.InitializeContext(ctx)
-				templ_7745c5c3_Err = components.DeletionRequestTab().Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = components.DeletionRequestTab(isAdmin).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

@@ -32,10 +32,12 @@ func TestLibraryKeepFlowOverRealRoutes(t *testing.T) {
 	// Someone else's request cannot be canceled, and deciding is admin-only.
 	resp, _ = bob.postJSON("/api/library-keeps/"+id+"/cancel", nil)
 	require.Equal(t, http.StatusNotFound, resp.StatusCode)
-	for _, action := range []string{"accept", "decline", "end"} {
+	for _, action := range []string{"accept", "forever", "decline", "end"} {
 		resp, _ = alice.postJSON("/admin/api/library-keeps/"+id+"/"+action, nil)
 		require.NotEqual(t, http.StatusOK, resp.StatusCode, action)
 	}
+	resp, _ = alice.postJSON("/admin/api/library/jf-Other%20Film/keep-forever", nil)
+	require.NotEqual(t, http.StatusOK, resp.StatusCode)
 	resp, _ = alice.get("/admin/api/library-keeps")
 	require.NotEqual(t, http.StatusOK, resp.StatusCode)
 
