@@ -336,8 +336,8 @@ func CumulativeCleanupGraph(cumulativePoints []CumulativeCleanupPoint, totalStor
 
 func StatsScript() templ.ComponentScript {
 	return templ.ComponentScript{
-		Name: `__templ_StatsScript_9f26`,
-		Function: `function __templ_StatsScript_9f26(){// Store chart instances to properly manage them
+		Name: `__templ_StatsScript_b908`,
+		Function: `function __templ_StatsScript_b908(){// Store chart instances to properly manage them
 	let dailyChart = null;
 	let cumulativeChart = null;
 	let chartsInitialized = false;
@@ -499,8 +499,8 @@ func StatsScript() templ.ComponentScript {
 					datasets: [{
 						label: 'Daily Storage Freed',
 						data: chartData,
-						backgroundColor: 'rgba(34, 197, 94, 0.8)',
-						borderColor: 'rgb(34, 197, 94)',
+						backgroundColor: 'rgba(55, 190, 151, 0.8)',
+						borderColor: 'rgb(55, 190, 151)',
 						borderWidth: 1,
 						borderSkipped: false,
 						// Performance optimizations
@@ -536,10 +536,10 @@ func StatsScript() templ.ComponentScript {
 							enabled: true,
 							mode: 'index',
 							intersect: false,
-							backgroundColor: 'rgba(17, 24, 39, 0.95)',
-							titleColor: 'rgb(229, 231, 235)',
-							bodyColor: 'rgb(156, 163, 175)',
-							borderColor: 'rgb(75, 85, 99)',
+							backgroundColor: 'rgba(25, 36, 62, 0.95)',
+							titleColor: 'rgb(234, 240, 248)',
+							bodyColor: 'rgb(157, 171, 190)',
+							borderColor: 'rgb(64, 78, 109)',
 							borderWidth: 1,
 							callbacks: {
 								title: function(context) {
@@ -578,11 +578,11 @@ func StatsScript() templ.ComponentScript {
 							min: chartData.length > 0 ? chartData[0].x : undefined,
 							max: chartData.length > 0 ? chartData[chartData.length - 1].x : undefined,
 							grid: {
-								color: 'rgba(75, 85, 99, 0.3)',
+								color: 'rgba(64, 78, 109, 0.3)',
 								display: true
 							},
 							ticks: {
-								color: 'rgb(156, 163, 175)',
+								color: 'rgb(157, 171, 190)',
 								maxTicksLimit: 30,
 								autoSkip: true
 							}
@@ -590,11 +590,11 @@ func StatsScript() templ.ComponentScript {
 						y: {
 							beginAtZero: true,
 							grid: {
-								color: 'rgba(75, 85, 99, 0.3)',
+								color: 'rgba(64, 78, 109, 0.3)',
 								display: true
 							},
 							ticks: {
-								color: 'rgb(156, 163, 175)',
+								color: 'rgb(157, 171, 190)',
 								maxTicksLimit: 8,
 								callback: function(value) {
 									return formatBytes(value);
@@ -644,12 +644,12 @@ func StatsScript() templ.ComponentScript {
 					datasets: [{
 						label: 'Cumulative Storage Freed',
 						data: chartData,
-						borderColor: 'rgb(59, 130, 246)',
-						backgroundColor: 'rgba(59, 130, 246, 0.1)',
+						borderColor: 'rgb(67, 178, 229)',
+						backgroundColor: 'rgba(67, 178, 229, 0.1)',
 						fill: true,
 						tension: 0.2,
-						pointBackgroundColor: 'rgb(59, 130, 246)',
-						pointBorderColor: 'rgb(59, 130, 246)',
+						pointBackgroundColor: 'rgb(67, 178, 229)',
+						pointBorderColor: 'rgb(67, 178, 229)',
 						pointRadius: 3,
 						pointHoverRadius: 5,
 						// Performance optimizations
@@ -683,10 +683,10 @@ func StatsScript() templ.ComponentScript {
 							enabled: true,
 							mode: 'index',
 							intersect: false,
-							backgroundColor: 'rgba(17, 24, 39, 0.95)',
-							titleColor: 'rgb(229, 231, 235)',
-							bodyColor: 'rgb(156, 163, 175)',
-							borderColor: 'rgb(75, 85, 99)',
+							backgroundColor: 'rgba(25, 36, 62, 0.95)',
+							titleColor: 'rgb(234, 240, 248)',
+							bodyColor: 'rgb(157, 171, 190)',
+							borderColor: 'rgb(64, 78, 109)',
 							borderWidth: 1,
 							callbacks: {
 								title: function(context) {
@@ -725,11 +725,11 @@ func StatsScript() templ.ComponentScript {
 							min: chartData.length > 0 ? chartData[0].x : undefined,
 							max: chartData.length > 0 ? chartData[chartData.length - 1].x : undefined,
 							grid: {
-								color: 'rgba(75, 85, 99, 0.3)',
+								color: 'rgba(64, 78, 109, 0.3)',
 								display: true
 							},
 							ticks: {
-								color: 'rgb(156, 163, 175)',
+								color: 'rgb(157, 171, 190)',
 								maxTicksLimit: 30,
 								autoSkip: true
 							}
@@ -737,11 +737,11 @@ func StatsScript() templ.ComponentScript {
 						y: {
 							beginAtZero: true,
 							grid: {
-								color: 'rgba(75, 85, 99, 0.3)',
+								color: 'rgba(64, 78, 109, 0.3)',
 								display: true
 							},
 							ticks: {
-								color: 'rgb(156, 163, 175)',
+								color: 'rgb(157, 171, 190)',
 								maxTicksLimit: 8,
 								callback: function(value) {
 									return formatBytes(value);
@@ -770,8 +770,8 @@ func StatsScript() templ.ComponentScript {
 		return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
 	}
 }`,
-		Call:       templ.SafeScript(`__templ_StatsScript_9f26`),
-		CallInline: templ.SafeScriptInline(`__templ_StatsScript_9f26`),
+		Call:       templ.SafeScript(`__templ_StatsScript_b908`),
+		CallInline: templ.SafeScriptInline(`__templ_StatsScript_b908`),
 	}
 }
 

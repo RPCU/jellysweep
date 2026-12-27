@@ -1,16 +1,22 @@
 {
-    "name": "Jellysweep",
+    "name": "RPCU Jellysweep",
     "short_name": "Jellysweep",
     "description": "Media management and cleanup tool for Jellyfin",
     "start_url": "/",
     "display": "standalone",
-    "background_color": "#030712",
-    "theme_color": "#111827",
+    "background_color": "#101728",
+    "theme_color": "#101728",
     "orientation": "portrait-primary",
     "scope": "/",
     "lang": "en",
     "dir": "ltr",
     "icons": [
+        {
+            "src": "/static/icons/icon-192x192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "any"
+        },
         {
             "src": "/static/icons/icon-256x256.png",
             "sizes": "256x256",
@@ -18,8 +24,14 @@
             "purpose": "any"
         },
         {
-            "src": "/static/icons/icon-256x256.png",
-            "sizes": "256x256",
+            "src": "/static/icons/icon-512x512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "/static/icons/maskable-512x512.png",
+            "sizes": "512x512",
             "type": "image/png",
             "purpose": "maskable"
         }
