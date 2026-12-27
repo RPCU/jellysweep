@@ -118,6 +118,17 @@ func (e *Engine) BrowseLibrary(ctx context.Context, q LibraryQuery) (*LibraryPag
 			return nil, err
 		}
 	} else {
+		// Sizes are a nice-to-have on the other sorts: series only have one
+		// through the arrs.
+		var g errgroup.Group
+		g.Go(func() error {
+			_, s, err := e.librarySizes(ctx)
+			if err != nil {
+				log.Debug("Library sizes unavailable", "error", err)
+			}
+			sizes = s
+			return nil
+		})
 		got, count, err := e.jellyfin.BrowseItems(ctx, jellyfin.BrowseOptions{
 			Library: q.Library,
 			Query:   strings.TrimSpace(q.Query),
@@ -125,17 +136,11 @@ func (e *Engine) BrowseLibrary(ctx context.Context, q LibraryQuery) (*LibraryPag
 			Offset:  int32((page - 1) * libraryPageSize), //nolint:gosec // bounded by the page size
 			Limit:   libraryPageSize,
 		})
+		_ = g.Wait()
 		if err != nil {
 			return nil, fmt.Errorf("failed to browse jellyfin: %w", err)
 		}
 		items, total = got, int(count)
-		// Sizes are a nice-to-have on the other sorts: series only have one
-		// through the arrs.
-		if _, s, err := e.librarySizes(ctx); err != nil {
-			log.Debug("Library sizes unavailable", "error", err)
-		} else {
-			sizes = s
-		}
 	}
 
 	queued, err := e.liveMediaByJellyfinID(ctx)
@@ -212,6 +217,15 @@ func (e *Engine) BrowseLibrary(ctx context.Context, q LibraryQuery) (*LibraryPag
 	}, nil
 }
 
+// lastPlayedTTL is how long the library browser reuses a title's last stream.
+// The filters always ask.
+const lastPlayedTTL = 10 * time.Minute
+
+type lastPlayedEntry struct {
+	at      *time.Time // nil: never played
+	checked time.Time
+}
+
 // fillLastPlayed asks the stats backend for each item's last stream, a few at
 // a time. Failures leave the date empty.
 func (e *Engine) fillLastPlayed(ctx context.Context, items []LibraryItem) {
@@ -221,6 +235,10 @@ func (e *Engine) fillLastPlayed(ctx context.Context, items []LibraryItem) {
 	var g errgroup.Group
 	g.SetLimit(6)
 	for i := range items {
+		if known, ok := e.lastPlayed.Load(items[i].JellyfinID); ok && time.Since(known.(lastPlayedEntry).checked) < lastPlayedTTL {
+			items[i].LastPlayed = known.(lastPlayedEntry).at
+			continue
+		}
 		g.Go(func() error {
 			lastPlayed, err := e.stats.GetItemLastPlayed(ctx, items[i].JellyfinID)
 			if err != nil {
@@ -230,6 +248,7 @@ func (e *Engine) fillLastPlayed(ctx context.Context, items []LibraryItem) {
 			if !lastPlayed.IsZero() {
 				items[i].LastPlayed = &lastPlayed
 			}
+			e.lastPlayed.Store(items[i].JellyfinID, lastPlayedEntry{at: items[i].LastPlayed, checked: time.Now()})
 			return nil
 		})
 	}

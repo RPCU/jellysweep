@@ -336,8 +336,8 @@ func CumulativeCleanupGraph(cumulativePoints []CumulativeCleanupPoint, totalStor
 
 func StatsScript() templ.ComponentScript {
 	return templ.ComponentScript{
-		Name: `__templ_StatsScript_b908`,
-		Function: `function __templ_StatsScript_b908(){// Store chart instances to properly manage them
+		Name: `__templ_StatsScript_2f57`,
+		Function: `function __templ_StatsScript_2f57(){// Store chart instances to properly manage them
 	let dailyChart = null;
 	let cumulativeChart = null;
 	let chartsInitialized = false;
@@ -430,6 +430,18 @@ func StatsScript() templ.ComponentScript {
 		}
 	}
 
+	// The chart code is only fetched when the statistics are opened
+	function loadChartCode() {
+		if (window.Chart) return Promise.resolve();
+		return new Promise((resolve, reject) => {
+			const script = document.createElement('script');
+			script.src = document.body.dataset.chartSrc;
+			script.onload = resolve;
+			script.onerror = () => reject(new Error('chart code not loaded'));
+			document.head.appendChild(script);
+		});
+	}
+
 	function renderChartsIfVisible() {
 		const statsTab = document.getElementById('cleanup-timeline-content');
 		if (!statsTab || statsTab.classList.contains('hidden')) {
@@ -441,7 +453,7 @@ func StatsScript() templ.ComponentScript {
 			chartsInitialized = true;
 
 			// Use Promise.all for parallel chart initialization
-			Promise.all([
+			loadChartCode().then(() => Promise.all([
 				new Promise(resolve => {
 					setTimeout(() => {
 						initializeDailyChart();
@@ -454,11 +466,12 @@ func StatsScript() templ.ComponentScript {
 						resolve();
 					}, 0);
 				})
-			]).then(() => {
+			])).then(() => {
 				// Charts are ready, trigger any resize events if needed
 				if (dailyChart) dailyChart.resize();
 				if (cumulativeChart) cumulativeChart.resize();
 			}).catch(error => {
+				chartsInitialized = false; // try again the next time the tab opens
 				console.error('Error initializing charts:', error);
 			});
 		} else {
@@ -770,8 +783,8 @@ func StatsScript() templ.ComponentScript {
 		return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
 	}
 }`,
-		Call:       templ.SafeScript(`__templ_StatsScript_b908`),
-		CallInline: templ.SafeScriptInline(`__templ_StatsScript_b908`),
+		Call:       templ.SafeScript(`__templ_StatsScript_2f57`),
+		CallInline: templ.SafeScriptInline(`__templ_StatsScript_2f57`),
 	}
 }
 

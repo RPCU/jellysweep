@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"charm.land/log/v2"
@@ -76,6 +77,8 @@ type Engine struct {
 
 	// sizeIndex caches library sizes on disk for the library browser.
 	sizeIndex librarySizeIndex
+	// lastPlayed caches lastPlayedEntry by Jellyfin ID, for the library browser.
+	lastPlayed sync.Map
 
 	// migrate old tag based items to database
 	initialDBMigration bool

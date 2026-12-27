@@ -153,7 +153,7 @@ templ DeletionRequestTab(isAdmin bool) {
 				div.className = 'bg-gray-800 rounded-lg overflow-hidden flex flex-col';
 				div.innerHTML =
 					'<div class="relative aspect-[2/3] bg-gray-700">' +
-						'<img loading="lazy" alt="" class="w-full h-full object-cover" src="/api/library/' + encodeURIComponent(item.jellyfinId) + '/image" onerror="this.remove()"/>' +
+						'<img loading="lazy" decoding="async" alt="" class="w-full h-full object-cover" src="/api/library/' + encodeURIComponent(item.jellyfinId) + '/image" onerror="this.remove()"/>' +
 					'</div>' +
 					'<div class="p-3 flex-1 flex flex-col gap-1">' +
 						'<p class="text-sm font-semibold text-gray-100 line-clamp-2" title="' + esc(item.title) + '">' + esc(item.title) + '</p>' +
@@ -308,9 +308,23 @@ templ DeletionRequestTab(isAdmin bool) {
 					const button = e.target.closest('button[data-cancel]');
 					if (button && !button.disabled) cancelRequest(button);
 				});
-				loadPage(true);
-				loadMyRequests();
+				// Nothing is fetched before its tab is opened, and the next titles
+				// come before the end of the list is reached
+				whenShown('library-tab', () => { if (state.seq === 0) loadPage(true); });
+				whenShown('my-deletion-requests', loadMyRequests);
+				new IntersectionObserver(entries => {
+					if (entries.some(e => e.isIntersecting)) document.getElementById('library-load-more').click();
+				}, { rootMargin: '800px' }).observe(document.getElementById('library-load-more'));
 			});
+
+			function whenShown(id, load) {
+				const observer = new IntersectionObserver(entries => {
+					if (!entries.some(e => e.isIntersecting)) return;
+					observer.disconnect();
+					load();
+				});
+				observer.observe(document.getElementById(id));
+			}
 		})();
 	</script>
 }

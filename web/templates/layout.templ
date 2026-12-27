@@ -1,6 +1,7 @@
 package templates
 
 import "github.com/jon4hz/jellysweep/internal/api/models"
+import "github.com/jon4hz/jellysweep/internal/static"
 import "github.com/jon4hz/jellysweep/web/templates/components"
 
 templ Layout(title string, user *models.User, isDryRun bool) {
@@ -25,13 +26,12 @@ templ LayoutWithPendingRequests(title string, user *models.User, pendingRequests
 			<meta name="mobile-web-app-capable" content="yes"/>
 			<!-- Manifest and Icons -->
 			<link rel="manifest" href="/static/manifest.json"/>
-			<link rel="icon" type="image/png" href="/static/jellysweep.png"/>
-			<link rel="apple-touch-icon" href="/static/icons/touch-icon.png"/>
+			<link rel="icon" type="image/png" href={ static.URL("icons/icon-192x192.png") }/>
+			<link rel="apple-touch-icon" href={ static.URL("icons/touch-icon.png") }/>
 			<!-- Stylesheets and Scripts -->
-			<link rel="stylesheet" href="/static/dist/style.css"/>
-			<script src="/static/dist/chart.js"></script>
+			<link rel="stylesheet" href={ static.URL("dist/style.css") }/>
 		</head>
-		<body class="bg-gray-950 text-gray-100 min-h-screen">
+		<body class="bg-gray-950 text-gray-100 min-h-screen" data-chart-src={ static.URL("dist/chart.js") }>
 			@Navbar(user, pendingRequestsCount, isDryRun)
 			<main class="container mx-auto px-4 py-8">
 				{ children... }
@@ -48,7 +48,7 @@ templ Navbar(user *models.User, pendingRequestsCount int, isDryRun bool) {
 			<div class="flex justify-between items-center h-16">
 				<div class="flex items-center space-x-4">
 					<a href="/" onclick="window.smoothNavigate && window.smoothNavigate('/'); return false;" class="flex items-center space-x-2">
-						<img src="/static/jellysweep.png" alt="RPCU" class="w-10 h-10"/>
+						<img src={ static.URL("icons/icon-192x192.png") } alt="RPCU" class="w-10 h-10"/>
 						<span class="text-xl font-semibold text-gray-100">Jellysweep</span>
 					</a>
 					if isDryRun {

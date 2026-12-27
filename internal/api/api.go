@@ -81,7 +81,9 @@ func (s *Server) setupRoutes() error {
 	if err != nil {
 		return fmt.Errorf("failed to create static FS sub: %w", err)
 	}
-	s.ginEngine.StaticFS("/static", http.FS(staticSub))
+	s.ginEngine.Group("/static", func(c *gin.Context) {
+		static.SetCacheHeaders(c.Writer.Header(), c.Param("filepath"), c.Query("v"))
+	}).StaticFS("/", http.FS(staticSub))
 
 	s.ginEngine.GET("/health", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"status": "ok"})

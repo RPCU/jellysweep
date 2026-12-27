@@ -45,6 +45,12 @@ usual period instead.
 `stats.templ`), RPCU logo and icons in `internal/static/static/`. Keep them when
 merging upstream; rebuild with `npm run build-css`.
 
+**Lighter pages**: static files have a content hash in their address
+(`static.URL`) and are kept by browsers for good; Inter is served by us; the
+chart code, library and requests are fetched when their tab opens, and the
+library continues while scrolling. The library's sizes are renewed in the
+background after 5 minutes (one hour at most) and last streams reused for 10.
+
 **Simpler pages**: plain names ("Leaving soon", "Library", "My requests"), one
 card layout for phones and desktops, the tab kept in the address, and a grid
 that loads every title in the chosen order (upstream's could skip some).

@@ -8,6 +8,7 @@ import (
 
 	"github.com/jon4hz/jellysweep/internal/engine/arr"
 	jellyfin "github.com/sj14/jellyfin-go/api"
+	"golang.org/x/sync/errgroup"
 )
 
 // Browse sort orders.
@@ -45,22 +46,27 @@ func (c *Client) BrowseItems(ctx context.Context, opts BrowseOptions) ([]arr.Jel
 		start, limit = 0, opts.Offset+opts.Limit
 	}
 
-	var (
-		items []arr.JellyfinItem
-		total int32
-	)
-	for _, folder := range folders {
-		got, count, err := c.queryLibrary(ctx, folder, func(req jellyfin.ApiGetItemsRequest) jellyfin.ApiGetItemsRequest {
-			if opts.Query != "" {
-				req = req.SearchTerm(opts.Query)
-			}
-			return req.StartIndex(start).Limit(limit).SortBy(sortBy).SortOrder(order).
-				Fields([]jellyfin.ItemFields{jellyfin.ITEMFIELDS_DATE_CREATED, jellyfin.ITEMFIELDS_MEDIA_SOURCES, jellyfin.ITEMFIELDS_PROVIDER_IDS})
+	results := make([][]arr.JellyfinItem, len(folders))
+	counts := make([]int32, len(folders))
+	g, gctx := errgroup.WithContext(ctx)
+	for i, folder := range folders {
+		g.Go(func() (err error) {
+			results[i], counts[i], err = c.queryLibrary(gctx, folder, func(req jellyfin.ApiGetItemsRequest) jellyfin.ApiGetItemsRequest {
+				if opts.Query != "" {
+					req = req.SearchTerm(opts.Query)
+				}
+				return req.StartIndex(start).Limit(limit).SortBy(sortBy).SortOrder(order).
+					Fields([]jellyfin.ItemFields{jellyfin.ITEMFIELDS_DATE_CREATED, jellyfin.ITEMFIELDS_MEDIA_SOURCES, jellyfin.ITEMFIELDS_PROVIDER_IDS})
+			})
+			return err
 		})
-		if err != nil {
-			return nil, 0, err
-		}
-		items = append(items, got...)
+	}
+	if err := g.Wait(); err != nil {
+		return nil, 0, err
+	}
+	items := slices.Concat(results...)
+	var total int32
+	for _, count := range counts {
 		total += count
 	}
 

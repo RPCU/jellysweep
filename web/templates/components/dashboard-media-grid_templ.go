@@ -174,8 +174,8 @@ func DashboardFilters(mediaItems []models.UserMediaItem) templ.Component {
 
 func DashboardMediaGridScript() templ.ComponentScript {
 	return templ.ComponentScript{
-		Name: `__templ_DashboardMediaGridScript_9043`,
-		Function: `function __templ_DashboardMediaGridScript_9043(){class DashboardMediaGridManager extends MediaGridManager {
+		Name: `__templ_DashboardMediaGridScript_31c7`,
+		Function: `function __templ_DashboardMediaGridScript_31c7(){class DashboardMediaGridManager extends MediaGridManager {
 		constructor(containerId, options = {}) {
 			super(containerId, options);
 		}
@@ -283,7 +283,7 @@ func DashboardMediaGridScript() templ.ComponentScript {
 			return ` + "`" + `
 				<div class="flex h-full sm:flex-col">
 					<div class="w-24 shrink-0 bg-gray-800 sm:w-full sm:aspect-[2/3]">
-						<img src="/api/images/cache?id=${encodeURIComponent(item.id)}" alt="" class="h-full w-full object-cover" loading="lazy" onerror="this.remove()"/>
+						<img src="/api/images/cache?id=${encodeURIComponent(item.id)}" alt="" class="h-full w-full object-cover" loading="lazy" decoding="async" onerror="this.remove()"/>
 					</div>
 					<div class="flex min-w-0 flex-1 flex-col gap-2 p-3 sm:p-4">
 						<div>
@@ -460,8 +460,8 @@ func DashboardMediaGridScript() templ.ComponentScript {
 		}
 	});
 }`,
-		Call:       templ.SafeScript(`__templ_DashboardMediaGridScript_9043`),
-		CallInline: templ.SafeScriptInline(`__templ_DashboardMediaGridScript_9043`),
+		Call:       templ.SafeScript(`__templ_DashboardMediaGridScript_31c7`),
+		CallInline: templ.SafeScriptInline(`__templ_DashboardMediaGridScript_31c7`),
 	}
 }
 

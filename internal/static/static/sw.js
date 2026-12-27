@@ -1,14 +1,7 @@
-const CACHE_NAME = "jellysweep-v1";
-const STATIC_ASSETS = [
-  "/",
-  "/static/dist/style.css",
-  "/static/dist/chart.js",
-  "/static/jellysweep.png",
-  "/static/manifest.json",
-  "/static/icons/icon-192x192.png",
-  "/static/icons/icon-256x256.png",
-  "/static/icons/icon-512x512.png",
-];
+const CACHE_NAME = "jellysweep-v2";
+// This worker is only for notifications: it is served from /static/, so it never
+// sees the pages. Nothing to download in advance.
+const STATIC_ASSETS = [];
 
 // Install event - cache static assets
 self.addEventListener("install", (event) => {

@@ -223,7 +223,7 @@ script DashboardMediaGridScript() {
 			return `
 				<div class="flex h-full sm:flex-col">
 					<div class="w-24 shrink-0 bg-gray-800 sm:w-full sm:aspect-[2/3]">
-						<img src="/api/images/cache?id=${encodeURIComponent(item.id)}" alt="" class="h-full w-full object-cover" loading="lazy" onerror="this.remove()"/>
+						<img src="/api/images/cache?id=${encodeURIComponent(item.id)}" alt="" class="h-full w-full object-cover" loading="lazy" decoding="async" onerror="this.remove()"/>
 					</div>
 					<div class="flex min-w-0 flex-1 flex-col gap-2 p-3 sm:p-4">
 						<div>
