@@ -32,7 +32,7 @@ templ DashboardMediaGrid(mediaItems []models.UserMediaItem, pageSize int) {
 		<!-- Media Grid -->
 		<div
 			id="media-grid"
-			class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4 sm:gap-6 transition-opacity duration-200"
+			class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-3 sm:gap-5"
 			data-page-size={ fmt.Sprint(pageSize) }
 			data-mobile-page-size="6"
 			data-total-items={ fmt.Sprint(len(mediaItems)) }
@@ -78,45 +78,37 @@ templ DashboardMediaGrid(mediaItems []models.UserMediaItem, pageSize int) {
 
 // DashboardFilters creates the filter interface for the dashboard
 templ DashboardFilters(mediaItems []models.UserMediaItem) {
-	<div class="card-no-hover p-4 sm:p-6 mb-6">
-		<div class="flex flex-col space-y-4 lg:space-y-0 lg:flex-row lg:items-center lg:justify-between">
-			<div class="flex flex-col space-y-4 sm:space-y-0 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
-				<div class="relative flex-1 sm:flex-none">
-					<input type="text" id="search" placeholder="Search media..." class="input-field pl-10 pr-4 py-2 w-full sm:w-64"/>
+	<div class="card-no-hover p-3 sm:p-4 mb-6">
+		<div class="flex items-start justify-between gap-3">
+			<div class="grid flex-1 grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-center">
+				<div class="relative col-span-2">
+					<input type="text" id="search" placeholder="Search titles…" aria-label="Search titles" class="input-field pl-10 pr-4 py-2 w-full sm:w-64"/>
 					<div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
 						<svg class="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
 						</svg>
 					</div>
 				</div>
-				<select id="library-filter" class="input-field flex-1 sm:flex-none">
-					<option value="">All Libraries</option>
+				<select id="library-filter" aria-label="Library" class="input-field w-full min-w-0 sm:w-auto">
+					<option value="">All libraries</option>
 					for _, library := range getUserMediaUniqueLibraries(mediaItems) {
 						<option value={ library }>{ library }</option>
 					}
 				</select>
-				<select id="request-status-filter" class="input-field flex-1 sm:flex-none">
-					<option value="unrequested" selected>Unrequested</option>
-					<option value="requested">Requested</option>
-					<option value="unavailable">Unavailable</option>
-					<option value="">All Items</option>
+				<select id="request-status-filter" aria-label="Status" class="input-field w-full min-w-0 sm:w-auto">
+					<option value="" selected>All titles</option>
+					<option value="unrequested">Can be kept</option>
+					<option value="requested">Keep requested</option>
+					<option value="unavailable">Won't be kept</option>
 				</select>
-				<select id="sort-by" class="input-field flex-1 sm:flex-none">
-					<option value="deletion-date-asc">Deletion Date (Earliest First)</option>
-					<option value="deletion-date-desc">Deletion Date (Latest First)</option>
+				<select id="sort-by" aria-label="Order" class="input-field col-span-2 w-full min-w-0 sm:w-auto">
+					<option value="deletion-date-asc">Leaving first</option>
+					<option value="deletion-date-desc">Leaving last</option>
 					<option value="title-asc">Title (A-Z)</option>
 					<option value="title-desc">Title (Z-A)</option>
-					<option value="size-asc">File Size (Smallest First)</option>
-					<option value="size-desc">File Size (Largest First)</option>
+					<option value="size-asc">Smallest</option>
+					<option value="size-desc">Largest</option>
 				</select>
-			</div>
-			<div class="flex items-center">
-				<button id="refresh-btn" class="flex items-center justify-center btn-secondary w-full sm:w-auto">
-					<svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
-					</svg>
-					Refresh
-				</button>
 			</div>
 		</div>
 	</div>
@@ -170,6 +162,7 @@ script DashboardMediaGridScript() {
 				deletionTimestamp: item.EstimatedDeleteAt ? new Date(item.EstimatedDeleteAt).getTime() : 0, // database.Media uses EstimatedDeleteAt
 				fileSize: item.FileSize || 0,
 				hasRequested: item.Request && item.Request.ID ? true : false, // Check if Request exists and has ID
+				keepDays: item.KeepDays || 0,
 				canRequest: !item.Unkeepable, // database.Media uses Unkeepable (inverted logic)
 				mustDelete: item.Unkeepable || false, // Unkeepable means it must be deleted
 				cleanupMode: item.CleanupMode || "",
@@ -180,17 +173,6 @@ script DashboardMediaGridScript() {
 				console.error('Failed to parse media items data:', error);
 				this.setItems([]);
 			}
-		}
-
-		// Override init to ensure dashboard filters are applied on startup
-		init() {
-			// Call parent init first
-			super.init();
-
-			// Apply dashboard-specific filters after initialization
-			setTimeout(() => {
-				this.handleFilters();
-			}, 10); // Small delay to ensure DOM is ready
 		}
 
 		createCardElement(item) {
@@ -207,182 +189,58 @@ script DashboardMediaGridScript() {
 		}
 
 		createDashboardCardHTML(item) {
-			const formattedSize = this.formatFileSize(item.fileSize);
-			const deletionDate = new Date(item.deletionTimestamp);
-			const relativeTime = this.formatRelativeTime(deletionDate);
+			const title = this.escapeHtml(item.title);
+			const facts = [item.type === 'tv' ? 'Series' : 'Movie', item.year, item.fileSize ? this.formatFileSize(item.fileSize) : '']
+				.filter(Boolean).map(fact => this.escapeHtml(fact)).join(' · ');
+			const days = Math.ceil((item.deletionTimestamp - Date.now()) / 86400000);
+			const urgency = days <= 3 ? 'bg-red-900 text-red-200' : days <= 7 ? 'bg-yellow-900 text-yellow-200' : 'bg-gray-700 text-gray-300';
+			const pill = (text, classes, tooltip = '') =>
+				`<span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${classes}" title="${this.escapeHtml(tooltip)}">${this.escapeHtml(text)}</span>`;
 
-			// Use image cache API endpoint
-			const posterUrl = item.id ? `/api/images/cache?id=${encodeURIComponent(item.id)}` : '';
-			const posterImg = posterUrl
-				? `<img src="${posterUrl}" class="w-full h-64 object-cover" loading="lazy"/>`
-				: `<div class="w-full h-64 bg-gray-800 flex items-center justify-center">
-					<svg class="w-16 h-16 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 4V2a1 1 0 011-1h8a1 1 0 011 1v2h3a1 1 0 011 1v2a1 1 0 01-1 1h-1v12a2 2 0 01-2 2H6a2 2 0 01-2-2V8H3a1 1 0 01-1-1V5a1 1 0 011-1h3z"></path>
-					</svg>
-				</div>`;
-
-			// Generate cleanup mode pills
-			let cleanupPillHTML = '';
-			if (item.cleanupMode && item.cleanupMode !== 'all') {
-				if (item.cleanupMode === 'keep_episodes') {
-					const episodeText = item.keepCount === 1 ? 'Episode' : 'Episodes';
-					const tooltip = this.getEpisodeTooltipText(item.keepCount);
-					cleanupPillHTML = `<span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-600 text-blue-100" title="${tooltip}">
-						<svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
-						</svg>
-						Keep ${item.keepCount} ${episodeText}
-					</span>`;
-				} else if (item.cleanupMode === 'keep_seasons') {
-					const seasonText = item.keepCount === 1 ? 'Season' : 'Seasons';
-					const tooltip = this.getSeasonTooltipText(item.keepCount);
-					cleanupPillHTML = `<span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-600 text-blue-100" title="${tooltip}">
-						<svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
-						</svg>
-						Keep ${item.keepCount} ${seasonText}
-					</span>`;
-				} else {
-					const tooltip = `Cleanup mode: ${this.escapeHtml(item.cleanupMode)}`;
-					cleanupPillHTML = `<span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-600 text-blue-100" title="${tooltip}">
-						<svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-						</svg>
-						${this.escapeHtml(item.cleanupMode)}
-					</span>`;
-				}
+			// Part of a series can stay even if nobody asks to keep it
+			let partial = '';
+			if (item.cleanupMode === 'keep_episodes' || item.cleanupMode === 'keep_seasons') {
+				const episodes = item.cleanupMode === 'keep_episodes';
+				const what = (episodes ? 'episode' : 'season') + (item.keepCount === 1 ? '' : 's');
+				partial = pill(`First ${item.keepCount} ${what} stay`, 'bg-blue-900 text-blue-200',
+					episodes ? this.getEpisodeTooltipText(item.keepCount) : this.getSeasonTooltipText(item.keepCount));
 			}
 
-			const buttonContent = item.hasRequested && !item.mustDelete
-				? `<span class="w-full flex items-center justify-center btn-secondary opacity-50 cursor-not-allowed">
-					<svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
-					</svg>
-					Request Submitted
-				</span>`
-				: item.canRequest && !item.mustDelete
-				? `<button id="keep-btn-desktop-${this.escapeHtml(item.id)}" data-media-id="${this.escapeHtml(item.id)}" class="w-full flex items-center justify-center btn-primary active:scale-95 active:bg-indigo-700 transition-all duration-150 ease-out touch-manipulation">
-					<svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
-					</svg>
-					${item.cleanupMode && item.cleanupMode !== 'all' ? 'Request to Keep All' : 'Request to Keep'}
-				</button>`
-				: `<button disabled class="w-full flex items-center justify-center btn-secondary opacity-50 cursor-not-allowed">
-					Request Unavailable
-				</button>`;
-
-			const mobileButtonContent = item.hasRequested && !item.mustDelete
-				? `<span class="w-full flex items-center justify-center btn-secondary opacity-50 cursor-not-allowed">
-					<svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
-					</svg>
-					Request Submitted
-				</span>`
-				: item.canRequest && !item.mustDelete
-				? `<button id="keep-btn-mobile-${this.escapeHtml(item.id)}" data-media-id="${this.escapeHtml(item.id)}" class="w-full flex items-center justify-center btn-primary active:scale-95 active:bg-indigo-700 transition-all duration-150 ease-out touch-manipulation">
-					<svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
-					</svg>
-					${item.cleanupMode && item.cleanupMode !== 'all' ? 'Request to Keep All' : 'Request to Keep'}
-				</button>`
-				: `<button disabled class="w-full flex items-center justify-center btn-secondary opacity-50 cursor-not-allowed">
-					Request Unavailable
-				</button>`;
+			let action;
+			if (item.mustDelete) {
+				action = '<p class="text-sm text-gray-400">An admin decided not to keep it.</p>';
+			} else if (item.hasRequested) {
+				action = '<p class="text-sm text-yellow-200">Keep requested, waiting for an admin.</p>';
+			} else {
+				action = `<button id="keep-btn-${this.escapeHtml(item.id)}" data-media-id="${this.escapeHtml(item.id)}" aria-label="Keep ${title}"
+					title="${item.keepDays ? `Protects it for ${item.keepDays} days` : 'Protects it from deletion'}"
+					class="w-full flex items-center justify-center btn-primary">${partial ? 'Keep all of it' : 'Keep'}</button>`;
+			}
 
 			return `
-				<!-- Desktop Grid Layout -->
-				<div class="hidden sm:block">
-					<div class="aspect-w-2 aspect-h-3 bg-gray-800 overflow-hidden rounded-t-lg">
-						${posterImg}
+				<div class="flex h-full sm:flex-col">
+					<div class="w-24 shrink-0 bg-gray-800 sm:w-full sm:aspect-[2/3]">
+						<img src="/api/images/cache?id=${encodeURIComponent(item.id)}" alt="" class="h-full w-full object-cover" loading="lazy" onerror="this.remove()"/>
 					</div>
-					<div class="p-4">
-						<div class="flex items-start justify-between">
-							<div class="flex-1 min-w-0">
-								<h3 class="text-lg font-semibold text-gray-100 truncate">${this.escapeHtml(item.title)}</h3>
-								<div class="flex items-center space-x-2 mt-1">
-									<span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-gray-700 text-gray-300">
-										${this.escapeHtml(item.type)}
-									</span>
-									${item.year ? `<span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-gray-600 text-gray-300">${item.year}</span>` : ''}
-									${cleanupPillHTML}
-								</div>
-							</div>
+					<div class="flex min-w-0 flex-1 flex-col gap-2 p-3 sm:p-4">
+						<div>
+							<h3 class="font-semibold text-gray-100 line-clamp-2" title="${title}">${title}</h3>
+							<p class="mt-1 text-xs text-gray-400">${facts}</p>
 						</div>
-						<div class="mt-3 space-y-2">
-							<div class="flex items-center text-sm text-gray-400">
-								<svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-									<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path>
-								</svg>
-								${this.escapeHtml(item.library)}
-							</div>
-							<div class="flex items-center text-sm text-gray-400">
-								<svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-									<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
-								</svg>
-								${formattedSize}
-							</div>
-							<div class="flex items-center text-sm text-red-400">
-								<svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-									<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-								</svg>
-								Deletes ${relativeTime}
-							</div>
+						<div class="flex flex-wrap gap-2">
+							${pill(this.formatLeaving(days), urgency, new Date(item.deletionTimestamp).toLocaleDateString())}
+							${partial}
 						</div>
-						<div class="mt-4">
-							${buttonContent}
-						</div>
-					</div>
-				</div>
-
-				<!-- Mobile Horizontal Layout -->
-				<div class="block sm:hidden">
-					<div class="flex items-center p-4 gap-4">
-						<div class="shrink-0">
-							${posterUrl
-								? `<img src="${posterUrl}" alt="${this.escapeHtml(item.title)}" class="w-16 h-24 object-cover rounded" loading="lazy"/>`
-								: `<div class="w-16 h-24 bg-gray-700 rounded flex items-center justify-center">
-									<svg class="w-8 h-8 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-										<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 4V2a1 1 0 011-1h8a1 1 0 011 1v2h3a1 1 0 011 1v2a1 1 0 01-1 1h-1v12a2 2 0 01-2 2H6a2 2 0 01-2-2V8H3a1 1 0 01-1-1V5a1 1 0 011-1h3z"></path>
-									</svg>
-								</div>`
-							}
-						</div>
-						<div class="flex-1 min-w-0">
-							<h4 class="text-lg font-medium text-gray-100 truncate">${this.escapeHtml(item.title)}</h4>
-							<div class="mt-1 flex flex-wrap items-center gap-2 text-sm text-gray-400">
-								<div class="flex items-center">
-									<svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-										<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path>
-									</svg>
-									${this.escapeHtml(item.library)}
-								</div>
-								<div class="flex items-center">
-									<svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-										<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
-									</svg>
-									${formattedSize}
-								</div>
-								<div class="flex items-center text-red-400">
-									<svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-										<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-									</svg>
-									Deletes ${relativeTime}
-								</div>
-							</div>
-							<div class="mt-2 flex flex-wrap items-center gap-2">
-								<span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-gray-700 text-gray-300">
-									${this.escapeHtml(item.type)}
-								</span>
-								${item.year ? `<span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-gray-600 text-gray-300">${item.year}</span>` : ''}
-								${cleanupPillHTML}
-							</div>
-							<div class="mt-3">
-								${mobileButtonContent}
-							</div>
-						</div>
+						<div class="mt-auto pt-1">${action}</div>
 					</div>
 				</div>
 			`;
+		}
+
+		formatLeaving(days) {
+			if (days < 0) return 'Leaves at the next cleanup';
+			if (days === 0) return 'Leaves today';
+			return days === 1 ? 'Leaves tomorrow' : `Leaves in ${days} days`;
 		}
 
 		formatFileSize(bytes) {
@@ -390,19 +248,7 @@ script DashboardMediaGridScript() {
 			const k = 1024;
 			const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB'];
 			const i = Math.floor(Math.log(bytes) / Math.log(k));
-			return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
-		}
-
-		formatRelativeTime(date) {
-			const now = new Date();
-			const diffInMs = date.getTime() - now.getTime();
-			const diffInDays = Math.ceil(diffInMs / (1000 * 60 * 60 * 24));
-
-			if (diffInDays === 0) return 'today';
-			if (diffInDays === 1) return 'tomorrow';
-			if (diffInDays > 1) return `in ${diffInDays} days`;
-			if (diffInDays === -1) return 'yesterday';
-			return `${Math.abs(diffInDays)} days ago`;
+			return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
 		}
 
 		getEpisodeTooltipText(keepCount) {
@@ -473,7 +319,7 @@ script DashboardMediaGridScript() {
 			}
 
 			if (sortSelect) {
-				sortSelect.addEventListener('change', (e) => this.sortItems(e.target.value));
+				sortSelect.addEventListener('change', () => this.sortItems());
 			}
 		}
 
@@ -520,32 +366,7 @@ script DashboardMediaGridScript() {
 				return result;
 			});
 
-			// Re-render with new filtered data
-			this.clearGrid();
-
-			// Force a complete re-render by ensuring the grid is truly empty
-			setTimeout(() => {
-				this.renderInitialBatch();
-			}, 0);
-
-			// Update has more data status
-			this.hasMoreData = this.filteredItems.length > this.batchSize;
-		}
-
-		// Refresh method to update grid with new data
-		refresh() {
-			// Re-render the grid with current filtered items
-			this.clearGrid();
-			this.currentPage = 1;
-			this.hasMoreData = true;
-
-			// Force a complete re-render
-			setTimeout(() => {
-				this.renderInitialBatch();
-			}, 0);
-
-			// Update has more data status
-			this.hasMoreData = this.filteredItems.length > this.batchSize;
+			this.renderInitialBatch();
 		}
 
 		// Update items and refresh the grid

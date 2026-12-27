@@ -24,6 +24,12 @@ func ToUserMediaItem(m database.Media, cfg *config.Config) UserMediaItem {
 		item.EstimatedDeleteAt = m.DefaultDeleteAt
 	}
 
+	if cfg != nil {
+		if library := cfg.GetLibraryConfig(m.LibraryName); library != nil {
+			item.KeepDays = library.GetProtectionPeriod()
+		}
+	}
+
 	// Add cleanup mode and keep count for TV series
 	if m.MediaType == database.MediaTypeTV && cfg != nil {
 		item.CleanupMode = string(cfg.GetCleanupMode())

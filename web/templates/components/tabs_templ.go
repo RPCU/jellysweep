@@ -27,7 +27,7 @@ func TabContainer(id string) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		templ_7745c5c3_Var1 := templ.GetChildren(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"flex justify-start mb-6 overflow-x-auto\"><div class=\"inline-flex bg-gray-800/90 backdrop-blur-sm rounded-xl p-1.5 border border-gray-700/20 shadow-lg min-w-max\"><nav class=\"flex space-x-1 relative\" id=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"flex justify-start mb-4 overflow-x-auto\"><div class=\"inline-flex bg-gray-800/90 backdrop-blur-sm rounded-xl p-1.5 border border-gray-700/20 shadow-lg min-w-max\"><nav class=\"flex space-x-1 relative\" id=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -107,7 +107,7 @@ func TabButton(id string, label string, icon string, active bool) templ.Componen
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var6 = []any{"tab-button relative z-10 flex items-center px-3 sm:px-5 py-3 text-sm font-semibold rounded-lg transition-all duration-300 shadow-sm whitespace-nowrap",
+			var templ_7745c5c3_Var6 = []any{"tab-button relative z-10 flex items-center px-2 sm:px-5 py-3 text-[13px] sm:text-sm font-semibold rounded-lg transition-all duration-300 shadow-sm whitespace-nowrap",
 				templ.KV("tab-active text-white", active),
 				templ.KV("text-gray-400 hover:text-gray-200 hover:bg-gray-700/30", !active)}
 			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var6...)
@@ -150,7 +150,7 @@ func TabButton(id string, label string, icon string, active bool) templ.Componen
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, ">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "><span class=\"hidden sm:inline-flex\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -158,14 +158,14 @@ func TabButton(id string, label string, icon string, active bool) templ.Componen
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<span class=\"hidden sm:inline\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "</span> <span class=\"hidden sm:inline\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var9 string
 		templ_7745c5c3_Var9, templ_7745c5c3_Err = templ.JoinStringErrs(label)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/components/tabs.templ`, Line: 24, Col: 40}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/components/tabs.templ`, Line: 26, Col: 40}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var9))
 		if templ_7745c5c3_Err != nil {
@@ -178,7 +178,7 @@ func TabButton(id string, label string, icon string, active bool) templ.Componen
 		var templ_7745c5c3_Var10 string
 		templ_7745c5c3_Var10, templ_7745c5c3_Err = templ.JoinStringErrs(label)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/components/tabs.templ`, Line: 25, Col: 40}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/components/tabs.templ`, Line: 27, Col: 40}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var10))
 		if templ_7745c5c3_Err != nil {
@@ -221,7 +221,7 @@ func TabContent(id string, active bool) templ.Component {
 			var templ_7745c5c3_Var12 string
 			templ_7745c5c3_Var12, templ_7745c5c3_Err = templruntime.NewAttributeExpression(id + "-content").Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/components/tabs.templ`, Line: 31, Col: 22}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/components/tabs.templ`, Line: 33, Col: 22}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var12)
 			if templ_7745c5c3_Err != nil {
@@ -328,7 +328,7 @@ func TabsScript() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "<script>\n\t\tfunction initializeTabs(containerId) {\n\t\t\tconst tabButtons = document.querySelectorAll('#' + containerId + '-nav .tab-button');\n\t\t\tconst tabContents = document.querySelectorAll('#tab-content .tab-content');\n\t\t\tconst tabSlider = document.getElementById(containerId + '-slider');\n\n\t\t\t// Initialize the slider position\n\t\t\tupdateSliderPosition();\n\n\t\t\ttabButtons.forEach(button => {\n\t\t\t\tbutton.addEventListener('click', function() {\n\t\t\t\t\tconst targetTab = this.getAttribute('data-tab');\n\n\t\t\t\t\t// Update button states\n\t\t\t\t\ttabButtons.forEach(btn => {\n\t\t\t\t\t\tbtn.classList.remove('tab-active', 'text-white');\n\t\t\t\t\t\tbtn.classList.add('text-gray-400', 'hover:text-gray-200', 'hover:bg-gray-700/30');\n\t\t\t\t\t});\n\n\t\t\t\t\tthis.classList.add('tab-active', 'text-white');\n\t\t\t\t\tthis.classList.remove('text-gray-400', 'hover:text-gray-200', 'hover:bg-gray-700/30');\n\n\t\t\t\t\t// Update slider position with a small delay to ensure DOM is updated\n\t\t\t\t\tsetTimeout(() => {\n\t\t\t\t\t\tupdateSliderPosition();\n\t\t\t\t\t}, 10);\n\n\t\t\t\t\t// Update content visibility\n\t\t\t\t\ttabContents.forEach(content => {\n\t\t\t\t\t\tcontent.classList.add('hidden');\n\t\t\t\t\t\tcontent.classList.remove('tab-content-active');\n\t\t\t\t\t});\n\n\t\t\t\t\tconst targetContent = document.getElementById(targetTab + '-content');\n\t\t\t\t\tif (targetContent) {\n\t\t\t\t\t\ttargetContent.classList.remove('hidden');\n\t\t\t\t\t\ttargetContent.classList.add('tab-content-active');\n\t\t\t\t\t}\n\t\t\t\t});\n\t\t\t});\n\n\t\t\tfunction updateSliderPosition() {\n\t\t\t\tconst activeTab = document.querySelector('#' + containerId + '-nav .tab-button.tab-active');\n\t\t\t\tif (activeTab && tabSlider) {\n\t\t\t\t\t// Force a reflow to ensure accurate measurements\n\t\t\t\t\tactiveTab.offsetHeight;\n\n\t\t\t\t\t// Calculate position relative to the nav container\n\t\t\t\t\tconst navContainer = activeTab.parentElement;\n\t\t\t\t\tconst containerRect = navContainer.getBoundingClientRect();\n\t\t\t\t\tconst activeRect = activeTab.getBoundingClientRect();\n\n\t\t\t\t\t// Calculate the left position relative to the nav container\n\t\t\t\t\tconst leftPosition = activeRect.left - containerRect.left;\n\n\t\t\t\t\ttabSlider.style.width = activeTab.offsetWidth + 'px';\n\t\t\t\t\ttabSlider.style.height = (activeTab.offsetHeight) + 'px';\n\t\t\t\t\ttabSlider.style.left = leftPosition + 'px';\n\t\t\t\t\ttabSlider.style.top = '0px';\n\t\t\t\t}\n\t\t\t}\n\n\t\t\t// Update slider on window resize\n\t\t\twindow.addEventListener('resize', updateSliderPosition);\n\t\t\t// Labels change width once the web font is in\n\t\t\tdocument.fonts?.ready.then(updateSliderPosition);\n\t\t}\n\t</script>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "<script>\n\t\tfunction initializeTabs(containerId) {\n\t\t\tconst tabButtons = document.querySelectorAll('#' + containerId + '-nav .tab-button');\n\t\t\tconst tabContents = document.querySelectorAll('#tab-content .tab-content');\n\t\t\tconst tabSlider = document.getElementById(containerId + '-slider');\n\n\t\t\t// Initialize the slider position\n\t\t\tupdateSliderPosition();\n\n\t\t\ttabButtons.forEach(button => {\n\t\t\t\tbutton.addEventListener('click', function() {\n\t\t\t\t\tconst targetTab = this.getAttribute('data-tab');\n\t\t\t\t\thistory.replaceState(null, '', '#' + targetTab);\n\n\t\t\t\t\t// Update button states\n\t\t\t\t\ttabButtons.forEach(btn => {\n\t\t\t\t\t\tbtn.classList.remove('tab-active', 'text-white');\n\t\t\t\t\t\tbtn.classList.add('text-gray-400', 'hover:text-gray-200', 'hover:bg-gray-700/30');\n\t\t\t\t\t});\n\n\t\t\t\t\tthis.classList.add('tab-active', 'text-white');\n\t\t\t\t\tthis.classList.remove('text-gray-400', 'hover:text-gray-200', 'hover:bg-gray-700/30');\n\n\t\t\t\t\t// Update slider position with a small delay to ensure DOM is updated\n\t\t\t\t\tsetTimeout(() => {\n\t\t\t\t\t\tupdateSliderPosition();\n\t\t\t\t\t}, 10);\n\n\t\t\t\t\t// Update content visibility\n\t\t\t\t\ttabContents.forEach(content => {\n\t\t\t\t\t\tcontent.classList.add('hidden');\n\t\t\t\t\t\tcontent.classList.remove('tab-content-active');\n\t\t\t\t\t});\n\n\t\t\t\t\tconst targetContent = document.getElementById(targetTab + '-content');\n\t\t\t\t\tif (targetContent) {\n\t\t\t\t\t\ttargetContent.classList.remove('hidden');\n\t\t\t\t\t\ttargetContent.classList.add('tab-content-active');\n\t\t\t\t\t}\n\t\t\t\t});\n\t\t\t});\n\n\t\t\tfunction updateSliderPosition() {\n\t\t\t\tconst activeTab = document.querySelector('#' + containerId + '-nav .tab-button.tab-active');\n\t\t\t\tif (activeTab && tabSlider) {\n\t\t\t\t\t// Force a reflow to ensure accurate measurements\n\t\t\t\t\tactiveTab.offsetHeight;\n\n\t\t\t\t\t// Calculate position relative to the nav container\n\t\t\t\t\tconst navContainer = activeTab.parentElement;\n\t\t\t\t\tconst containerRect = navContainer.getBoundingClientRect();\n\t\t\t\t\tconst activeRect = activeTab.getBoundingClientRect();\n\n\t\t\t\t\t// Calculate the left position relative to the nav container\n\t\t\t\t\tconst leftPosition = activeRect.left - containerRect.left;\n\n\t\t\t\t\ttabSlider.style.width = activeTab.offsetWidth + 'px';\n\t\t\t\t\ttabSlider.style.height = (activeTab.offsetHeight) + 'px';\n\t\t\t\t\ttabSlider.style.left = leftPosition + 'px';\n\t\t\t\t\ttabSlider.style.top = '0px';\n\t\t\t\t}\n\t\t\t}\n\n\t\t\t// A reload or a shared link opens the same tab\n\t\t\tconst wanted = [...tabButtons].find(button => '#' + button.getAttribute('data-tab') === location.hash);\n\t\t\tif (wanted) wanted.click();\n\n\t\t\t// Update slider on window resize\n\t\t\twindow.addEventListener('resize', updateSliderPosition);\n\t\t\t// Labels change width once the web font is in\n\t\t\tdocument.fonts?.ready.then(updateSliderPosition);\n\t\t}\n\t</script>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

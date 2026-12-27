@@ -14,6 +14,13 @@ import (
 	"github.com/jon4hz/jellysweep/internal/api/models"
 )
 
+func mediaTypeName(mediaType string) string {
+	if mediaType == "tv" {
+		return "Series"
+	}
+	return "Movies"
+}
+
 // AdminKeepRequestGrid creates a media grid specifically for keep requests in admin panel
 func AdminKeepRequestGrid(requestedMedia []models.AdminMediaItem) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
@@ -55,7 +62,7 @@ func AdminKeepRequestGrid(requestedMedia []models.AdminMediaItem) templ.Componen
 		var templ_7745c5c3_Var2 string
 		templ_7745c5c3_Var2, templ_7745c5c3_Err = templruntime.NewAttributeExpression(fmt.Sprint(len(requestedMedia))).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/components/admin-media-grid.templ`, Line: 23, Col: 53}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/components/admin-media-grid.templ`, Line: 30, Col: 53}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var2)
 		if templ_7745c5c3_Err != nil {
@@ -68,7 +75,7 @@ func AdminKeepRequestGrid(requestedMedia []models.AdminMediaItem) templ.Componen
 		var templ_7745c5c3_Var3 string
 		templ_7745c5c3_Var3, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.JSONString(requestedMedia)).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/components/admin-media-grid.templ`, Line: 29, Col: 56}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/components/admin-media-grid.templ`, Line: 36, Col: 56}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var3)
 		if templ_7745c5c3_Err != nil {
@@ -100,7 +107,7 @@ func AdminKeepRequestFilters(requestedMedia []models.AdminMediaItem) templ.Compo
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<div class=\"card-no-hover p-4 sm:p-6 mb-6\"><div class=\"flex flex-col space-y-4 lg:space-y-0 lg:flex-row lg:items-center lg:justify-between\"><div class=\"flex flex-col space-y-4 sm:space-y-0 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4\"><div class=\"relative flex-1 sm:flex-none\"><input type=\"text\" id=\"request-search\" placeholder=\"Search keep requests...\" class=\"input-field pl-10 pr-4 py-2 w-full sm:w-64\"><div class=\"absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none\"><svg class=\"h-5 w-5 text-gray-400\" fill=\"none\" stroke=\"currentColor\" viewBox=\"0 0 24 24\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z\"></path></svg></div></div><select id=\"request-library-filter\" class=\"input-field flex-1 sm:flex-none\"><option value=\"\">All Libraries</option> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<div class=\"card-no-hover p-4 sm:p-6 mb-6\"><div class=\"flex flex-col space-y-4 lg:space-y-0 lg:flex-row lg:items-center lg:justify-between\"><div class=\"grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-center\"><div class=\"relative col-span-2\"><input type=\"text\" id=\"request-search\" placeholder=\"Search keep requests...\" class=\"input-field pl-10 pr-4 py-2 w-full sm:w-64\"><div class=\"absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none\"><svg class=\"h-5 w-5 text-gray-400\" fill=\"none\" stroke=\"currentColor\" viewBox=\"0 0 24 24\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z\"></path></svg></div></div><select id=\"request-library-filter\" class=\"input-field w-full min-w-0 sm:w-auto\"><option value=\"\">All libraries</option> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -112,7 +119,7 @@ func AdminKeepRequestFilters(requestedMedia []models.AdminMediaItem) templ.Compo
 			var templ_7745c5c3_Var5 string
 			templ_7745c5c3_Var5, templ_7745c5c3_Err = templruntime.NewAttributeExpression(library).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/components/admin-media-grid.templ`, Line: 80, Col: 29}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/components/admin-media-grid.templ`, Line: 87, Col: 29}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var5)
 			if templ_7745c5c3_Err != nil {
@@ -125,7 +132,7 @@ func AdminKeepRequestFilters(requestedMedia []models.AdminMediaItem) templ.Compo
 			var templ_7745c5c3_Var6 string
 			templ_7745c5c3_Var6, templ_7745c5c3_Err = templ.JoinStringErrs(library)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/components/admin-media-grid.templ`, Line: 80, Col: 41}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/components/admin-media-grid.templ`, Line: 87, Col: 41}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var6))
 			if templ_7745c5c3_Err != nil {
@@ -136,7 +143,7 @@ func AdminKeepRequestFilters(requestedMedia []models.AdminMediaItem) templ.Compo
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "</select> <select id=\"request-type-filter\" class=\"input-field flex-1 sm:flex-none\"><option value=\"\">All Types</option> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "</select> <select id=\"request-type-filter\" class=\"input-field w-full min-w-0 sm:w-auto\"><option value=\"\">All types</option> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -148,7 +155,7 @@ func AdminKeepRequestFilters(requestedMedia []models.AdminMediaItem) templ.Compo
 			var templ_7745c5c3_Var7 string
 			templ_7745c5c3_Var7, templ_7745c5c3_Err = templruntime.NewAttributeExpression(mediaType).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/components/admin-media-grid.templ`, Line: 86, Col: 31}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/components/admin-media-grid.templ`, Line: 93, Col: 31}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var7)
 			if templ_7745c5c3_Err != nil {
@@ -159,9 +166,9 @@ func AdminKeepRequestFilters(requestedMedia []models.AdminMediaItem) templ.Compo
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var8 string
-			templ_7745c5c3_Var8, templ_7745c5c3_Err = templ.JoinStringErrs(mediaType)
+			templ_7745c5c3_Var8, templ_7745c5c3_Err = templ.JoinStringErrs(mediaTypeName(string(mediaType)))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/components/admin-media-grid.templ`, Line: 86, Col: 45}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/components/admin-media-grid.templ`, Line: 93, Col: 68}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var8))
 			if templ_7745c5c3_Err != nil {
@@ -172,7 +179,7 @@ func AdminKeepRequestFilters(requestedMedia []models.AdminMediaItem) templ.Compo
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "</select> <select id=\"request-sort-by\" class=\"input-field flex-1 sm:flex-none\"><option value=\"deletion-date-asc\">Deletion Date (Earliest First)</option> <option value=\"deletion-date-desc\">Deletion Date (Latest First)</option> <option value=\"title-asc\">Title (A-Z)</option> <option value=\"title-desc\">Title (Z-A)</option></select></div><div class=\"flex items-center\"><button id=\"request-refresh-btn\" class=\"flex items-center justify-center btn-secondary w-full sm:w-auto\"><svg class=\"w-4 h-4 mr-2\" fill=\"none\" stroke=\"currentColor\" viewBox=\"0 0 24 24\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15\"></path></svg> Refresh</button></div></div></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "</select> <select id=\"request-sort-by\" class=\"input-field w-full min-w-0 sm:w-auto\"><option value=\"deletion-date-asc\">Leaving first</option> <option value=\"deletion-date-desc\">Leaving last</option> <option value=\"title-asc\">Title (A-Z)</option> <option value=\"title-desc\">Title (Z-A)</option></select></div><div class=\"flex items-center\"><button id=\"request-refresh-btn\" class=\"flex items-center justify-center btn-secondary w-full sm:w-auto\"><svg class=\"w-4 h-4 mr-2\" fill=\"none\" stroke=\"currentColor\" viewBox=\"0 0 24 24\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15\"></path></svg> Refresh</button></div></div></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -221,7 +228,7 @@ func AdminMediaGrid(mediaItems []models.AdminMediaItem) templ.Component {
 		var templ_7745c5c3_Var10 string
 		templ_7745c5c3_Var10, templ_7745c5c3_Err = templruntime.NewAttributeExpression(fmt.Sprint(len(mediaItems))).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/components/admin-media-grid.templ`, Line: 123, Col: 49}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/components/admin-media-grid.templ`, Line: 130, Col: 49}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var10)
 		if templ_7745c5c3_Err != nil {
@@ -234,7 +241,7 @@ func AdminMediaGrid(mediaItems []models.AdminMediaItem) templ.Component {
 		var templ_7745c5c3_Var11 string
 		templ_7745c5c3_Var11, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.JSONString(mediaItems)).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/components/admin-media-grid.templ`, Line: 129, Col: 50}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/components/admin-media-grid.templ`, Line: 136, Col: 50}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var11)
 		if templ_7745c5c3_Err != nil {
@@ -266,7 +273,7 @@ func AdminMediaFilters(mediaItems []models.AdminMediaItem) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "<div class=\"card-no-hover p-4 sm:p-6 mb-6\"><div class=\"flex flex-col space-y-4 lg:space-y-0 lg:flex-row lg:items-center lg:justify-between\"><div class=\"flex flex-col space-y-4 sm:space-y-0 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4\"><div class=\"relative flex-1 sm:flex-none\"><input type=\"text\" id=\"media-search\" placeholder=\"Search media...\" class=\"input-field pl-10 pr-4 py-2 w-full sm:w-64\"><div class=\"absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none\"><svg class=\"h-5 w-5 text-gray-400\" fill=\"none\" stroke=\"currentColor\" viewBox=\"0 0 24 24\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z\"></path></svg></div></div><select id=\"media-library-filter\" class=\"input-field flex-1 sm:flex-none\"><option value=\"\">All Libraries</option> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "<div class=\"card-no-hover p-4 sm:p-6 mb-6\"><div class=\"flex flex-col space-y-4 lg:space-y-0 lg:flex-row lg:items-center lg:justify-between\"><div class=\"grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-center\"><div class=\"relative col-span-2\"><input type=\"text\" id=\"media-search\" placeholder=\"Search media...\" class=\"input-field pl-10 pr-4 py-2 w-full sm:w-64\"><div class=\"absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none\"><svg class=\"h-5 w-5 text-gray-400\" fill=\"none\" stroke=\"currentColor\" viewBox=\"0 0 24 24\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z\"></path></svg></div></div><select id=\"media-library-filter\" class=\"input-field w-full min-w-0 sm:w-auto\"><option value=\"\">All libraries</option> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -278,7 +285,7 @@ func AdminMediaFilters(mediaItems []models.AdminMediaItem) templ.Component {
 			var templ_7745c5c3_Var13 string
 			templ_7745c5c3_Var13, templ_7745c5c3_Err = templruntime.NewAttributeExpression(library).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/components/admin-media-grid.templ`, Line: 180, Col: 29}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/components/admin-media-grid.templ`, Line: 187, Col: 29}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var13)
 			if templ_7745c5c3_Err != nil {
@@ -291,7 +298,7 @@ func AdminMediaFilters(mediaItems []models.AdminMediaItem) templ.Component {
 			var templ_7745c5c3_Var14 string
 			templ_7745c5c3_Var14, templ_7745c5c3_Err = templ.JoinStringErrs(library)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/components/admin-media-grid.templ`, Line: 180, Col: 41}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/components/admin-media-grid.templ`, Line: 187, Col: 41}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var14))
 			if templ_7745c5c3_Err != nil {
@@ -302,7 +309,7 @@ func AdminMediaFilters(mediaItems []models.AdminMediaItem) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "</select> <select id=\"media-type-filter\" class=\"input-field flex-1 sm:flex-none\"><option value=\"\">All Types</option> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "</select> <select id=\"media-type-filter\" class=\"input-field w-full min-w-0 sm:w-auto\"><option value=\"\">All types</option> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -314,7 +321,7 @@ func AdminMediaFilters(mediaItems []models.AdminMediaItem) templ.Component {
 			var templ_7745c5c3_Var15 string
 			templ_7745c5c3_Var15, templ_7745c5c3_Err = templruntime.NewAttributeExpression(string(mediaType)).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/components/admin-media-grid.templ`, Line: 186, Col: 39}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/components/admin-media-grid.templ`, Line: 193, Col: 39}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var15)
 			if templ_7745c5c3_Err != nil {
@@ -325,9 +332,9 @@ func AdminMediaFilters(mediaItems []models.AdminMediaItem) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var16 string
-			templ_7745c5c3_Var16, templ_7745c5c3_Err = templ.JoinStringErrs(string(mediaType))
+			templ_7745c5c3_Var16, templ_7745c5c3_Err = templ.JoinStringErrs(mediaTypeName(string(mediaType)))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/components/admin-media-grid.templ`, Line: 186, Col: 61}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/components/admin-media-grid.templ`, Line: 193, Col: 76}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var16))
 			if templ_7745c5c3_Err != nil {
@@ -338,7 +345,7 @@ func AdminMediaFilters(mediaItems []models.AdminMediaItem) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "</select> <select id=\"media-status-filter\" class=\"input-field flex-1 sm:flex-none\"><option value=\"\">All Status</option> <option value=\"requested\">Keep Requested</option> <option value=\"must-delete\">Must Delete</option> <option value=\"normal\">Normal</option></select> <select id=\"media-sort-by\" class=\"input-field flex-1 sm:flex-none\"><option value=\"deletion-date-asc\">Deletion Date (Earliest First)</option> <option value=\"deletion-date-desc\">Deletion Date (Latest First)</option> <option value=\"title-asc\">Title (A-Z)</option> <option value=\"title-desc\">Title (Z-A)</option> <option value=\"size-asc\">File Size (Smallest First)</option> <option value=\"size-desc\">File Size (Largest First)</option></select></div><div class=\"flex items-center\"><button id=\"media-refresh-btn\" class=\"flex items-center justify-center btn-secondary w-full sm:w-auto\"><svg class=\"w-4 h-4 mr-2\" fill=\"none\" stroke=\"currentColor\" viewBox=\"0 0 24 24\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15\"></path></svg> Refresh</button></div></div></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "</select> <select id=\"media-status-filter\" class=\"input-field w-full min-w-0 sm:w-auto\"><option value=\"\">Any status</option> <option value=\"requested\">Keep requested</option> <option value=\"must-delete\">Won\\'t be kept</option> <option value=\"normal\">Undecided</option></select> <select id=\"media-sort-by\" class=\"input-field w-full min-w-0 sm:w-auto\"><option value=\"deletion-date-asc\">Leaving first</option> <option value=\"deletion-date-desc\">Leaving last</option> <option value=\"title-asc\">Title (A-Z)</option> <option value=\"title-desc\">Title (Z-A)</option> <option value=\"size-asc\">Smallest</option> <option value=\"size-desc\">Largest</option></select></div><div class=\"flex items-center\"><button id=\"media-refresh-btn\" class=\"flex items-center justify-center btn-secondary w-full sm:w-auto\"><svg class=\"w-4 h-4 mr-2\" fill=\"none\" stroke=\"currentColor\" viewBox=\"0 0 24 24\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15\"></path></svg> Refresh</button></div></div></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -400,8 +407,8 @@ func getAdminMediaUniqueTypes(items []models.AdminMediaItem) []models.MediaType 
 
 func AdminKeepRequestGridScript() templ.ComponentScript {
 	return templ.ComponentScript{
-		Name: `__templ_AdminKeepRequestGridScript_4549`,
-		Function: `function __templ_AdminKeepRequestGridScript_4549(){class AdminKeepRequestGridManager extends MediaGridManager {
+		Name: `__templ_AdminKeepRequestGridScript_b2b2`,
+		Function: `function __templ_AdminKeepRequestGridScript_b2b2(){class AdminKeepRequestGridManager extends MediaGridManager {
 		constructor(containerId, options = {}) {
 			super(containerId, options);
 		}
@@ -511,7 +518,7 @@ func AdminKeepRequestGridScript() templ.ComponentScript {
 			// Use image cache API endpoint
 			const posterUrl = item.id ? ` + "`" + `/api/images/cache?id=${encodeURIComponent(item.id)}` + "`" + ` : '';
 			const posterImg = posterUrl
-				? ` + "`" + `<img src="${posterUrl}" class="w-full h-64 object-cover" loading="lazy"/>` + "`" + `
+				? ` + "`" + `<img src="${posterUrl}" onerror="this.remove()" class="w-full h-64 object-cover" loading="lazy"/>` + "`" + `
 				: ` + "`" + `<div class="w-full h-64 bg-gray-700 flex items-center justify-center">
 					<svg class="w-16 h-16 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 4V2a1 1 0 011-1h8a1 1 0 011 1v2h3a1 1 0 011 1v2a1 1 0 01-1 1h-1v12a2 2 0 01-2 2H6a2 2 0 01-2-2V8H3a1 1 0 01-1-1V5a1 1 0 011-1h3z"></path>
@@ -530,7 +537,7 @@ func AdminKeepRequestGridScript() templ.ComponentScript {
 								<h3 class="text-lg font-semibold text-gray-100 truncate">${this.escapeHtml(item.title)}</h3>
 								<div class="flex items-center space-x-2 mt-1">
 									<span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-gray-700 text-gray-300">
-										${this.escapeHtml(item.type)}
+										${item.type === 'tv' ? 'Series' : 'Movie'}
 									</span>
 									${item.year > 0 ? ` + "`" + `<span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-gray-600 text-gray-300">${item.year}</span>` + "`" + ` : ''}
 								</div>
@@ -546,14 +553,14 @@ func AdminKeepRequestGridScript() templ.ComponentScript {
 										<svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 											<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path>
 										</svg>
-										Requested by ${this.escapeHtml(item.requestUser)}
+										${this.escapeHtml(item.requestUser)} wants to keep it
 									</div>
 									` + "`" + ` : ''}
 									<div class="flex items-center text-sm text-red-400">
 										<svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 											<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
 										</svg>
-										Deletes ${deletionTime}
+										Leaves ${deletionTime}
 									</div>
 								</div>
 							</div>
@@ -561,10 +568,7 @@ func AdminKeepRequestGridScript() templ.ComponentScript {
 								<button
 									id="accept-desktop-${this.escapeHtml(item.id)}"
 									data-media-id="${this.escapeHtml(item.id)}"
-									class="admin-action-btn accept-btn flex-1 inline-flex items-center justify-center px-3 py-2 rounded-lg font-medium transition-colors duration-200 text-sm"
-									style="background-color: #16a34a; color: white;"
-									onmouseover="this.style.backgroundColor='#15803d'"
-									onmouseout="this.style.backgroundColor='#16a34a'"
+									class="admin-action-btn accept-btn btn-primary flex-1 min-w-0 inline-flex items-center justify-center px-2 text-sm"
 								>
 									<svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 										<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
@@ -574,10 +578,7 @@ func AdminKeepRequestGridScript() templ.ComponentScript {
 								<button
 									id="decline-desktop-${this.escapeHtml(item.id)}"
 									data-media-id="${this.escapeHtml(item.id)}"
-									class="admin-action-btn decline-btn flex-1 inline-flex items-center justify-center px-3 py-2 rounded-lg font-medium transition-colors duration-200 text-sm"
-									style="background-color: #dc2626; color: white;"
-									onmouseover="this.style.backgroundColor='#b91c1c'"
-									onmouseout="this.style.backgroundColor='#dc2626'"
+									class="admin-action-btn decline-btn btn-secondary flex-1 min-w-0 inline-flex items-center justify-center px-2 text-sm"
 								>
 									<svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 										<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
@@ -595,7 +596,7 @@ func AdminKeepRequestGridScript() templ.ComponentScript {
 						<div class="flex items-center p-4 gap-4">
 							<div class="shrink-0">
 								${posterUrl
-									? ` + "`" + `<img src="${posterUrl}" alt="${this.escapeHtml(item.title)}" class="w-16 h-24 object-cover rounded" loading="lazy"/>` + "`" + `
+									? ` + "`" + `<img src="${posterUrl}" onerror="this.remove()" alt="" class="w-16 h-24 object-cover rounded" loading="lazy"/>` + "`" + `
 									: ` + "`" + `<div class="w-16 h-24 bg-gray-700 rounded flex items-center justify-center">
 										<svg class="w-8 h-8 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 											<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 4V2a1 1 0 011-1h8a1 1 0 011 1v2h3a1 1 0 011 1v2a1 1 0 01-1 1h-1v12a2 2 0 01-2 2H6a2 2 0 01-2-2V8H3a1 1 0 01-1-1V5a1 1 0 011-1h3z"></path>
@@ -624,23 +625,20 @@ func AdminKeepRequestGridScript() templ.ComponentScript {
 										<svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 											<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
 										</svg>
-										Deletes ${deletionTime}
+										Leaves ${deletionTime}
 									</div>
 								</div>
 								<div class="mt-2 flex flex-wrap items-center gap-2">
 									<span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-gray-700 text-gray-300">
-										${this.escapeHtml(item.type)}
+										${item.type === 'tv' ? 'Series' : 'Movie'}
 									</span>
 									${item.year > 0 ? ` + "`" + `<span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-gray-600 text-gray-300">${item.year}</span>` + "`" + ` : ''}
 								</div>
-								<div class="mt-3 flex gap-2">
+								<div class="mt-3 flex flex-wrap gap-2">
 									<button
 										id="accept-mobile-${this.escapeHtml(item.id)}"
 										data-media-id="${this.escapeHtml(item.id)}"
-										class="admin-action-btn accept-btn flex-1 inline-flex items-center justify-center px-3 py-2 rounded-lg font-medium transition-colors duration-200 text-sm"
-										style="background-color: #16a34a; color: white;"
-										onmouseover="this.style.backgroundColor='#15803d'"
-										onmouseout="this.style.backgroundColor='#16a34a'"
+										class="admin-action-btn accept-btn btn-primary flex-1 min-w-0 inline-flex items-center justify-center px-2 text-sm"
 									>
 										<svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 											<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
@@ -650,10 +648,7 @@ func AdminKeepRequestGridScript() templ.ComponentScript {
 									<button
 										id="decline-mobile-${this.escapeHtml(item.id)}"
 										data-media-id="${this.escapeHtml(item.id)}"
-										class="admin-action-btn decline-btn flex-1 inline-flex items-center justify-center px-3 py-2 rounded-lg font-medium transition-colors duration-200 text-sm"
-										style="background-color: #dc2626; color: white;"
-										onmouseover="this.style.backgroundColor='#b91c1c'"
-										onmouseout="this.style.backgroundColor='#dc2626'"
+										class="admin-action-btn decline-btn btn-secondary flex-1 min-w-0 inline-flex items-center justify-center px-2 text-sm"
 									>
 										<svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 											<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
@@ -666,40 +661,6 @@ func AdminKeepRequestGridScript() templ.ComponentScript {
 					</div>
 				</div>
 			` + "`" + `;
-		}
-
-		sortItems(sortBy) {
-			// Store current scroll position
-			const scrollPosition = window.scrollY;
-
-			this.filteredItems.sort((a, b) => {
-				switch (sortBy) {
-					case 'title-asc':
-						return a.title.localeCompare(b.title);
-					case 'title-desc':
-						return b.title.localeCompare(a.title);
-					case 'deletion-date-asc':
-						return a.deletionTimestamp - b.deletionTimestamp;
-					case 'deletion-date-desc':
-						return b.deletionTimestamp - a.deletionTimestamp;
-					default:
-						return 0;
-				}
-			});
-
-			// Re-render everything
-			this.renderedItems.clear();
-			this.hasMoreData = true;
-			this.clearGrid();
-			this.renderInitialBatch();
-
-			// Restore scroll position smoothly
-			requestAnimationFrame(() => {
-				window.scrollTo({
-					top: Math.min(scrollPosition, document.body.scrollHeight - window.innerHeight),
-					behavior: 'smooth'
-				});
-			});
 		}
 
 		// Override filtering to include type filter
@@ -751,7 +712,7 @@ func AdminKeepRequestGridScript() templ.ComponentScript {
 			}
 
 			if (this.options.enableSorting && sortSelect) {
-				sortSelect.addEventListener('change', (e) => this.sortItems(e.target.value));
+				sortSelect.addEventListener('change', () => this.sortItems());
 			}
 		}
 
@@ -896,18 +857,6 @@ func AdminKeepRequestGridScript() templ.ComponentScript {
 			this.renderInitialBatch();
 		}
 
-		// Refresh method to update grid with current data
-		refresh() {
-			this.clearGrid();
-			this.currentPage = 1;
-			this.hasMoreData = true;
-
-			setTimeout(() => {
-				this.renderInitialBatch();
-			}, 0);
-
-			this.hasMoreData = this.filteredItems.length > this.batchSize;
-		}
 	}
 
 	// Export for admin use
@@ -918,6 +867,7 @@ func AdminKeepRequestGridScript() templ.ComponentScript {
 		if (document.getElementById('approval-queue-container')) {
 			window.adminKeepRequestGridManager = new AdminKeepRequestGridManager('approval-queue-container', {
 				gridId: 'approval-queue-grid',
+				sortSelectId: 'request-sort-by',
 				enableSearch: true,
 				enableFilters: true,
 				enableSorting: true,
@@ -929,15 +879,15 @@ func AdminKeepRequestGridScript() templ.ComponentScript {
 		}
 	});
 }`,
-		Call:       templ.SafeScript(`__templ_AdminKeepRequestGridScript_4549`),
-		CallInline: templ.SafeScriptInline(`__templ_AdminKeepRequestGridScript_4549`),
+		Call:       templ.SafeScript(`__templ_AdminKeepRequestGridScript_b2b2`),
+		CallInline: templ.SafeScriptInline(`__templ_AdminKeepRequestGridScript_b2b2`),
 	}
 }
 
 func AdminMediaGridScript() templ.ComponentScript {
 	return templ.ComponentScript{
-		Name: `__templ_AdminMediaGridScript_b1db`,
-		Function: `function __templ_AdminMediaGridScript_b1db(){class AdminMediaGridManager extends MediaGridManager {
+		Name: `__templ_AdminMediaGridScript_4143`,
+		Function: `function __templ_AdminMediaGridScript_4143(){class AdminMediaGridManager extends MediaGridManager {
 		constructor(containerId, options = {}) {
 			super(containerId, options);
 		}
@@ -1020,17 +970,17 @@ func AdminMediaGridScript() templ.ComponentScript {
 				if (mediaId != item.id) return;
 
 				if (target.classList.contains('keep-btn')) {
-					const originalContent = this.setButtonLoading(target, 'Keeping...');
+					const originalContent = this.setButtonLoading(target, 'Saving…');
 					this.handleItemAction(item.id, 'keep', div).catch(() => {
 						this.resetButton(target, originalContent);
 					});
 				} else if (target.classList.contains('keep-forever-btn')) {
-					const originalContent = this.setButtonLoading(target, 'Keeping...');
+					const originalContent = this.setButtonLoading(target, 'Saving…');
 					this.handleItemAction(item.id, 'keep-forever', div).catch(() => {
 						this.resetButton(target, originalContent);
 					});
 				} else if (target.classList.contains('delete-btn')) {
-					const originalContent = this.setButtonLoading(target, 'Sweeping...');
+					const originalContent = this.setButtonLoading(target, 'Saving…');
 					this.handleItemAction(item.id, 'sweep', div).catch(() => {
 						this.resetButton(target, originalContent);
 					});
@@ -1054,7 +1004,7 @@ func AdminMediaGridScript() templ.ComponentScript {
 			// Use image cache API endpoint
 			const posterUrl = item.id ? ` + "`" + `/api/images/cache?id=${encodeURIComponent(item.id)}` + "`" + ` : '';
 			const posterImg = posterUrl
-				? ` + "`" + `<img src="${posterUrl}" class="w-full h-64 object-cover" loading="lazy"/>` + "`" + `
+				? ` + "`" + `<img src="${posterUrl}" onerror="this.remove()" class="w-full h-64 object-cover" loading="lazy"/>` + "`" + `
 				: ` + "`" + `<div class="w-full h-64 bg-gray-700 flex items-center justify-center">
 					<svg class="w-16 h-16 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 4V2a1 1 0 011-1h8a1 1 0 011 1v2h3a1 1 0 011 1v2a1 1 0 01-1 1h-1v12a2 2 0 01-2 2H6a2 2 0 01-2-2V8H3a1 1 0 01-1-1V5a1 1 0 011-1h3z"></path>
@@ -1073,7 +1023,7 @@ func AdminMediaGridScript() templ.ComponentScript {
 								<h3 class="text-lg font-semibold text-gray-100 truncate">${this.escapeHtml(item.title)}</h3>
 								<div class="flex items-center space-x-2 mt-1">
 									<span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-gray-700 text-gray-300">
-										${this.escapeHtml(item.type)}
+										${item.type === 'tv' ? 'Series' : 'Movie'}
 									</span>
 									${item.year > 0 ? ` + "`" + `<span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-gray-600 text-gray-300">${item.year}</span>` + "`" + ` : ''}
 								</div>
@@ -1096,7 +1046,7 @@ func AdminMediaGridScript() templ.ComponentScript {
 											<svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 												<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path>
 											</svg>
-											Requested by ${item.requestedBy}
+											Added for ${this.escapeHtml(item.requestedBy)}
 										</div>
 										` + "`" + ` : ''}
 									</div>
@@ -1104,7 +1054,7 @@ func AdminMediaGridScript() templ.ComponentScript {
 										<svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 											<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
 										</svg>
-										Deletes ${relativeTime}
+										Leaves ${relativeTime}
 									</div>
 								</div>
 								<div class="mt-3 flex flex-wrap items-center gap-2">
@@ -1113,33 +1063,23 @@ func AdminMediaGridScript() templ.ComponentScript {
 										<svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 											<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
 										</svg>
-										Keep Requested
+										Keep requested
 									</span>
 									` + "`" + ` : item.mustDelete ? ` + "`" + `
 									<span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-red-900 text-red-200">
 										<svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 											<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
 										</svg>
-										Must Delete
+										Won't be kept
 									</span>
-									` + "`" + ` : ` + "`" + `
-									<span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-gray-700 text-gray-300">
-										<svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-											<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-										</svg>
-										No Request
-									</span>
-									` + "`" + `}
+									` + "`" + ` : ''}
 								</div>
 							</div>
-							<div class="mt-4 flex flex-col gap-2">
+							<div class="mt-4 flex flex-wrap gap-2">
 								<button
 									id="keep-desktop-${this.escapeHtml(item.id)}"
 									data-media-id="${this.escapeHtml(item.id)}"
-									class="admin-action-btn keep-btn w-full inline-flex items-center justify-center px-3 py-2 rounded-lg font-medium transition-colors duration-200 text-sm"
-									style="background-color: #16a34a; color: white;"
-									onmouseover="this.style.backgroundColor='#15803d'"
-									onmouseout="this.style.backgroundColor='#16a34a'"
+									title="Protects it for a while" class="admin-action-btn keep-btn btn-primary flex-1 min-w-0 inline-flex items-center justify-center px-2 text-sm"
 								>
 									<svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 										<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path>
@@ -1149,28 +1089,22 @@ func AdminMediaGridScript() templ.ComponentScript {
 								<button
 									id="keep-forever-desktop-${this.escapeHtml(item.id)}"
 									data-media-id="${this.escapeHtml(item.id)}"
-									class="admin-action-btn keep-forever-btn w-full inline-flex items-center justify-center px-3 py-2 rounded-lg font-medium transition-colors duration-200 text-sm"
-									style="background-color: #4f46e5; color: white;"
-									onmouseover="this.style.backgroundColor='#3730a3'"
-									onmouseout="this.style.backgroundColor='#4f46e5'"
+									title="Never picked for deletion again" class="admin-action-btn keep-forever-btn btn-secondary flex-1 min-w-0 inline-flex items-center justify-center px-2 text-sm"
 								>
 									<svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 										<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
 									</svg>
-									Keep Forever
+									Forever
 								</button>
 								<button
 									id="delete-desktop-${this.escapeHtml(item.id)}"
 									data-media-id="${this.escapeHtml(item.id)}"
-									class="admin-action-btn delete-btn w-full inline-flex items-center justify-center px-3 py-2 rounded-lg font-medium transition-colors duration-200 text-sm"
-									style="background-color: #dc2626; color: white;"
-									onmouseover="this.style.backgroundColor='#b91c1c'"
-									onmouseout="this.style.backgroundColor='#dc2626'"
+									title="Leaves on its date, and nobody can ask to keep it" class="admin-action-btn delete-btn btn-secondary w-full inline-flex items-center justify-center px-2 text-sm"
 								>
 									<svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 										<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
 									</svg>
-									Sweep
+									Let it go
 								</button>
 							</div>
 						</div>
@@ -1183,7 +1117,7 @@ func AdminMediaGridScript() templ.ComponentScript {
 						<div class="flex items-center p-4 gap-4">
 							<div class="shrink-0">
 								${posterUrl
-									? ` + "`" + `<img src="${posterUrl}" alt="${this.escapeHtml(item.title)}" class="w-16 h-24 object-cover rounded" loading="lazy"/>` + "`" + `
+									? ` + "`" + `<img src="${posterUrl}" onerror="this.remove()" alt="" class="w-16 h-24 object-cover rounded" loading="lazy"/>` + "`" + `
 									: ` + "`" + `<div class="w-16 h-24 bg-gray-700 rounded flex items-center justify-center">
 										<svg class="w-8 h-8 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 											<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 4V2a1 1 0 011-1h8a1 1 0 011 1v2h3a1 1 0 011 1v2a1 1 0 01-1 1h-1v12a2 2 0 01-2 2H6a2 2 0 01-2-2V8H3a1 1 0 01-1-1V5a1 1 0 011-1h3z"></path>
@@ -1210,12 +1144,12 @@ func AdminMediaGridScript() templ.ComponentScript {
 										<svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 											<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
 										</svg>
-										Deletes ${relativeTime}
+										Leaves ${relativeTime}
 									</div>
 								</div>
 								<div class="mt-2 flex flex-wrap items-center gap-2">
 									<span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-gray-700 text-gray-300">
-										${this.escapeHtml(item.type)}
+										${item.type === 'tv' ? 'Series' : 'Movie'}
 									</span>
 									${item.year > 0 ? ` + "`" + `<span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-gray-600 text-gray-300">${item.year}</span>` + "`" + ` : ''}
 									${item.hasRequested && !item.mustDelete ? ` + "`" + `
@@ -1223,32 +1157,22 @@ func AdminMediaGridScript() templ.ComponentScript {
 										<svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 											<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
 										</svg>
-										Keep Requested
+										Keep requested
 									</span>
 									` + "`" + ` : item.mustDelete ? ` + "`" + `
 									<span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-red-900 text-red-200">
 										<svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 											<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
 										</svg>
-										Must Delete
+										Won't be kept
 									</span>
-									` + "`" + ` : ` + "`" + `
-									<span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-gray-700 text-gray-300">
-										<svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-											<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-										</svg>
-										No Request
-									</span>
-									` + "`" + `}
+									` + "`" + ` : ''}
 								</div>
-								<div class="mt-3 flex gap-2">
+								<div class="mt-3 flex flex-wrap gap-2">
 									<button
 										id="keep-mobile-${this.escapeHtml(item.id)}"
 										data-media-id="${this.escapeHtml(item.id)}"
-										class="admin-action-btn keep-btn flex-1 inline-flex items-center justify-center px-2 py-2 rounded-lg font-medium transition-colors duration-200 text-xs"
-										style="background-color: #16a34a; color: white;"
-										onmouseover="this.style.backgroundColor='#15803d'"
-										onmouseout="this.style.backgroundColor='#16a34a'"
+										title="Protects it for a while" class="admin-action-btn keep-btn btn-primary flex-1 min-w-0 inline-flex items-center justify-center px-2 text-sm"
 									>
 										<svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 											<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path>
@@ -1258,10 +1182,7 @@ func AdminMediaGridScript() templ.ComponentScript {
 									<button
 										id="keep-forever-mobile-${this.escapeHtml(item.id)}"
 										data-media-id="${this.escapeHtml(item.id)}"
-										class="admin-action-btn keep-forever-btn flex-1 inline-flex items-center justify-center px-2 py-2 rounded-lg font-medium transition-colors duration-200 text-xs"
-										style="background-color: #4f46e5; color: white;"
-										onmouseover="this.style.backgroundColor='#3730a3'"
-										onmouseout="this.style.backgroundColor='#4f46e5'"
+										title="Never picked for deletion again" class="admin-action-btn keep-forever-btn btn-secondary flex-1 min-w-0 inline-flex items-center justify-center px-2 text-sm"
 									>
 										<svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 											<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
@@ -1271,15 +1192,12 @@ func AdminMediaGridScript() templ.ComponentScript {
 									<button
 										id="delete-mobile-${this.escapeHtml(item.id)}"
 										data-media-id="${this.escapeHtml(item.id)}"
-										class="admin-action-btn delete-btn flex-1 inline-flex items-center justify-center px-2 py-2 rounded-lg font-medium transition-colors duration-200 text-xs"
-										style="background-color: #dc2626; color: white;"
-										onmouseover="this.style.backgroundColor='#b91c1c'"
-										onmouseout="this.style.backgroundColor='#dc2626'"
+										title="Leaves on its date, and nobody can ask to keep it" class="admin-action-btn delete-btn btn-secondary w-full inline-flex items-center justify-center px-2 text-sm"
 									>
 										<svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 											<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
 										</svg>
-										Sweep
+										Let it go
 									</button>
 								</div>
 							</div>
@@ -1359,7 +1277,7 @@ func AdminMediaGridScript() templ.ComponentScript {
 			}
 
 			if (this.options.enableSorting && sortSelect) {
-				sortSelect.addEventListener('change', (e) => this.sortItems(e.target.value));
+				sortSelect.addEventListener('change', () => this.sortItems());
 			}
 		}
 
@@ -1534,19 +1452,6 @@ func AdminMediaGridScript() templ.ComponentScript {
 			this.renderInitialBatch();
 		}
 
-		// Refresh method to update grid with current data
-		refresh() {
-			this.clearGrid();
-			this.currentPage = 1;
-			this.hasMoreData = true;
-
-			setTimeout(() => {
-				this.renderInitialBatch();
-
-			}, 0);
-
-			this.hasMoreData = this.filteredItems.length > this.batchSize;
-		}
 	}
 
 	// Export for admin use
@@ -1557,6 +1462,7 @@ func AdminMediaGridScript() templ.ComponentScript {
 		if (document.getElementById('keep-sweep-container')) {
 			window.adminMediaGridManager = new AdminMediaGridManager('keep-sweep-container', {
 				gridId: 'keep-sweep-grid',
+				sortSelectId: 'media-sort-by',
 				enableSearch: true,
 				enableFilters: true,
 				enableSorting: true,
@@ -1568,8 +1474,8 @@ func AdminMediaGridScript() templ.ComponentScript {
 		}
 	});
 }`,
-		Call:       templ.SafeScript(`__templ_AdminMediaGridScript_b1db`),
-		CallInline: templ.SafeScriptInline(`__templ_AdminMediaGridScript_b1db`),
+		Call:       templ.SafeScript(`__templ_AdminMediaGridScript_4143`),
+		CallInline: templ.SafeScriptInline(`__templ_AdminMediaGridScript_4143`),
 	}
 }
 

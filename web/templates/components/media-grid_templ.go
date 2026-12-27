@@ -56,8 +56,8 @@ func GetUniqueLibraries(items []database.Media) []string {
 
 func MediaGridScript() templ.ComponentScript {
 	return templ.ComponentScript{
-		Name: `__templ_MediaGridScript_e430`,
-		Function: `function __templ_MediaGridScript_e430(){class MediaGridManager {
+		Name: `__templ_MediaGridScript_f623`,
+		Function: `function __templ_MediaGridScript_f623(){class MediaGridManager {
 		constructor(containerId, options = {}) {
 			this.containerId = containerId;
 			this.container = document.getElementById(containerId);
@@ -295,105 +295,63 @@ func MediaGridScript() templ.ComponentScript {
 		}
 
 		renderInitialBatch() {
-			if (this.isLoading) return;
+			this.sortFiltered();
+			this.renderedItems.clear();
 
 			const initialBatch = this.filteredItems.slice(0, this.batchSize);
 			this.renderItems(initialBatch, false); // false = don't append, replace
-
-			// Update the rendered items set
 			initialBatch.forEach((item, index) => this.renderedItems.add(index));
+			this.hasMoreData = this.filteredItems.length > this.batchSize;
+
+			if (this.filteredItems.length === 0 && this.allItems.length > 0) {
+				this.grid.innerHTML = '<p class="col-span-full py-12 text-center text-gray-400">Nothing matches. Try another search or filter.</p>';
+			}
+			this.watchSentinel();
+		}
+
+		// Orders the shown items as the page's sort menu says.
+		sortFiltered() {
+			const sortBy = document.getElementById(this.options.sortSelectId || 'sort-by')?.value;
+			const orders = {
+				'title-asc': (a, b) => a.title.localeCompare(b.title),
+				'title-desc': (a, b) => b.title.localeCompare(a.title),
+				'deletion-date-asc': (a, b) => a.deletionTimestamp - b.deletionTimestamp,
+				'deletion-date-desc': (a, b) => b.deletionTimestamp - a.deletionTimestamp,
+				'size-asc': (a, b) => a.fileSize - b.fileSize,
+				'size-desc': (a, b) => b.fileSize - a.fileSize,
+			};
+			if (orders[sortBy]) this.filteredItems.sort(orders[sortBy]);
+		}
+
+		// The observer only reports changes, so a sentinel that is still in view
+		// after a batch has to be observed again to load the next one.
+		watchSentinel() {
+			if (!this.intersectionObserver) return;
+			this.intersectionObserver.unobserve(this.scrollSentinel);
+			if (this.hasMoreData) this.intersectionObserver.observe(this.scrollSentinel);
 		}
 
 		loadMore() {
-			if (this.isLoading || !this.hasMoreData) return;
+			if (!this.hasMoreData) return;
 
-			this.isLoading = true;
-			this.showScrollLoading();
-
-			// Calculate which items to load next
 			const startIndex = this.renderedItems.size;
 			const endIndex = Math.min(startIndex + this.batchSize, this.filteredItems.length);
-			const newItems = this.filteredItems.slice(startIndex, endIndex);
-
-			if (newItems.length === 0) {
-				this.hasMoreData = false;
-				this.hideScrollLoading();
-				this.isLoading = false;
-				return;
-			}
-
-			// Advance the cursor and hasMoreData synchronously, before the render
-			// delay below. renderItems() staggers each card's skeleton->content
-			// swap with its own per-item setTimeout, so the grid is still
-			// growing/reflowing well after this function returns. That reflow can
-			// nudge the scroll sentinel back into the IntersectionObserver's
-			// rootMargin and fire loadMore() again. If the cursor only advanced
-			// inside the delayed callback below, that re-entrant call would still
-			// see the old startIndex/endIndex and re-append the same batch,
-			// producing an endless repeat of the same items while scrolling.
-			// Locking in the cursor here means any re-entrant call always moves
-			// on to the next slice instead.
 			for (let i = startIndex; i < endIndex; i++) {
 				this.renderedItems.add(i);
 			}
 			this.hasMoreData = endIndex < this.filteredItems.length;
-
-			// Add progressive loading delay for smoother experience
-			const screenWidth = window.innerWidth;
-			const isMobile = screenWidth < 640;
-			const delay = isMobile ? 100 : 50;
-
-			setTimeout(() => {
-				this.renderItems(newItems, true); // true = append
-
-				this.hideScrollLoading();
-				this.isLoading = false;
-			}, delay);
+			this.renderItems(this.filteredItems.slice(startIndex, endIndex), true); // true = append
+			this.watchSentinel();
 		}
 
 		renderItems(items, append = false) {
-			if (!append) {
-				this.grid.innerHTML = '';
-			}
-
 			const fragment = document.createDocumentFragment();
-
-			items.forEach((item, index) => {
-				// Create skeleton placeholder first
-				const skeletonEl = this.createSkeletonElement();
-				skeletonEl.setAttribute('data-skeleton-index', index);
-				fragment.appendChild(skeletonEl);
-			});
-
-			// Add skeletons to DOM immediately
-			this.grid.appendChild(fragment);
-
-			// Then replace skeletons with actual content progressively
-			items.forEach((item, index) => {
-				setTimeout(() => {
-					const cardEl = this.createCardElement(item);
-					const skeletonEl = this.grid.querySelector(` + "`" + `[data-skeleton-index="${index}"]` + "`" + `);
-
-					if (skeletonEl) {
-						// Add entrance animation for better UX (only on desktop)
-						if (this.options.animateChanges && append) {
-							cardEl.style.opacity = '0';
-							cardEl.style.transform = 'translateY(20px)';
-
-							skeletonEl.replaceWith(cardEl);
-
-							// Trigger animation after replacement
-							requestAnimationFrame(() => {
-								cardEl.style.transition = 'opacity 200ms ease-out, transform 200ms ease-out';
-								cardEl.style.opacity = '1';
-								cardEl.style.transform = 'translateY(0)';
-							});
-						} else {
-							skeletonEl.replaceWith(cardEl);
-						}
-					}
-				}, index * 50); // Stagger the replacement for smoother loading
-			});
+			items.forEach(item => fragment.appendChild(this.createCardElement(item)));
+			if (append) {
+				this.grid.appendChild(fragment);
+			} else {
+				this.grid.replaceChildren(fragment);
+			}
 		}
 
 		filterItems(searchTerm, libraryFilter) {
@@ -418,42 +376,8 @@ func MediaGridScript() templ.ComponentScript {
 			this.hasMoreData = this.filteredItems.length > this.batchSize;
 		}
 
-		sortItems(sortBy) {
-			// Store current scroll position
-			const scrollPosition = window.scrollY;
-
-			this.filteredItems.sort((a, b) => {
-				switch (sortBy) {
-					case 'title-asc':
-						return a.title.localeCompare(b.title);
-					case 'title-desc':
-						return b.title.localeCompare(a.title);
-					case 'deletion-date-asc':
-						return a.deletionTimestamp - b.deletionTimestamp;
-					case 'deletion-date-desc':
-						return b.deletionTimestamp - a.deletionTimestamp;
-					case 'size-asc':
-						return a.fileSize - b.fileSize;
-					case 'size-desc':
-						return b.fileSize - a.fileSize;
-					default:
-						return 0;
-				}
-			});
-
-			// Re-render everything
-			this.renderedItems.clear();
-			this.hasMoreData = true;
-			this.clearGrid();
+		sortItems() {
 			this.renderInitialBatch();
-
-			// Restore scroll position smoothly
-			requestAnimationFrame(() => {
-				window.scrollTo({
-					top: Math.min(scrollPosition, document.body.scrollHeight - window.innerHeight),
-					behavior: 'smooth'
-				});
-			});
 		}
 
 		clearGrid() {
@@ -499,79 +423,6 @@ func MediaGridScript() templ.ComponentScript {
 			return ` + "`" + `<div class="card p-4"><h3>${this.escapeHtml(item.title)}</h3><p>${this.escapeHtml(item.library)}</p></div>` + "`" + `;
 		}
 
-		createSkeletonElement() {
-			const div = document.createElement('div');
-			div.className = 'media-card animate-pulse';
-			div.innerHTML = this.createSkeletonHTML();
-			return div;
-		}
-
-		createSkeletonHTML() {
-			const isMobile = window.innerWidth < 640; // Use same breakpoint as grid
-
-			if (isMobile) {
-				// Mobile layout skeleton
-				return ` + "`" + `
-					<div class="bg-gray-800 border border-gray-700 rounded-lg overflow-hidden">
-						<div class="flex">
-							<!-- Skeleton poster -->
-							<div class="w-24 h-36 bg-gray-700 flex-shrink-0"></div>
-							<div class="flex-1 p-4">
-								<!-- Skeleton title -->
-								<div class="h-4 bg-gray-700 rounded mb-2 w-3/4"></div>
-								<div class="h-3 bg-gray-700 rounded mb-3 w-1/2"></div>
-
-								<!-- Skeleton metadata -->
-								<div class="space-y-2 mb-3">
-									<div class="h-3 bg-gray-700 rounded w-2/3"></div>
-									<div class="h-3 bg-gray-700 rounded w-1/3"></div>
-								</div>
-
-								<!-- Skeleton pills -->
-								<div class="flex flex-wrap gap-1 mb-3">
-									<div class="h-6 bg-gray-700 rounded-full w-12"></div>
-									<div class="h-6 bg-gray-700 rounded-full w-10"></div>
-									<div class="h-6 bg-gray-700 rounded-full w-16"></div>
-								</div>
-
-								<!-- Skeleton button -->
-								<div class="h-8 bg-gray-700 rounded w-full"></div>
-							</div>
-						</div>
-					</div>
-				` + "`" + `;
-			} else {
-				// Desktop layout skeleton
-				return ` + "`" + `
-					<div class="bg-gray-800 border border-gray-700 rounded-lg overflow-hidden">
-						<!-- Skeleton poster -->
-						<div class="w-full h-64 bg-gray-700"></div>
-						<div class="p-4">
-							<!-- Skeleton title -->
-							<div class="h-5 bg-gray-700 rounded mb-2 w-3/4"></div>
-							<div class="h-4 bg-gray-700 rounded mb-3 w-1/2"></div>
-
-							<!-- Skeleton metadata -->
-							<div class="space-y-2 mb-3">
-								<div class="h-3 bg-gray-700 rounded w-2/3"></div>
-								<div class="h-3 bg-gray-700 rounded w-1/3"></div>
-							</div>
-
-							<!-- Skeleton pills -->
-							<div class="flex flex-wrap gap-2 mb-3">
-								<div class="h-6 bg-gray-700 rounded-full w-12"></div>
-								<div class="h-6 bg-gray-700 rounded-full w-10"></div>
-								<div class="h-6 bg-gray-700 rounded-full w-16"></div>
-							</div>
-
-							<!-- Skeleton button -->
-							<div class="h-9 bg-gray-700 rounded w-full"></div>
-						</div>
-					</div>
-				` + "`" + `;
-			}
-		}
-
 		setupSearch() {
 			const searchInput = document.getElementById('search');
 			const libraryFilter = document.getElementById('library-filter');
@@ -592,7 +443,7 @@ func MediaGridScript() templ.ComponentScript {
 			}
 
 			if (this.options.enableSorting && sortSelect) {
-				sortSelect.addEventListener('change', (e) => this.sortItems(e.target.value));
+				sortSelect.addEventListener('change', () => this.sortItems());
 			}
 		}
 
@@ -627,14 +478,7 @@ func MediaGridScript() templ.ComponentScript {
 		}
 
 		refresh() {
-			// Re-render current items
-			const currentItems = this.filteredItems.slice(0, this.renderedItems.size);
-			this.renderedItems.clear();
-			this.clearGrid();
-			this.renderItems(currentItems, false);
-
-			// Restore rendered items tracking
-			currentItems.forEach((item, index) => this.renderedItems.add(index));
+			this.renderInitialBatch();
 		}
 
 		handleResize() {
@@ -888,8 +732,8 @@ func MediaGridScript() templ.ComponentScript {
 	// Export the class for use by other scripts
 	window.MediaGridManager = MediaGridManager;
 }`,
-		Call:       templ.SafeScript(`__templ_MediaGridScript_e430`),
-		CallInline: templ.SafeScriptInline(`__templ_MediaGridScript_e430`),
+		Call:       templ.SafeScript(`__templ_MediaGridScript_f623`),
+		CallInline: templ.SafeScriptInline(`__templ_MediaGridScript_f623`),
 	}
 }
 

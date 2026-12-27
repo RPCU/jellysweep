@@ -14,7 +14,7 @@ the size of movies, filtered by library, searchable, and sorted by date added,
 title, year or size on disk (largest first; sizes from Radarr/Sonarr, so
 series have one too, cached 5 min).
 
-- Requests wait for an admin in the admin panel (Approval Queue tab, "Deletion
+- Requests wait for an admin in the admin panel (Requests tab, "Deletion
   requests"). Requests from admins are approved right away.
 - At the next cleanup run, each approved request is added to the deletion
   queue, skipping the filters. Its delete date comes from the regular
@@ -32,6 +32,10 @@ series have one too, cached 5 min).
   deletion request is posted to the webhook (requester, library, link to the
   admin panel; admin requests are marked as auto-approved).
   Code: `internal/notify/discord/`.
+
+**Simpler pages**: plain names ("Leaving soon", "Library", "My requests"), one
+card layout for phones and desktops, the tab kept in the address, and a grid
+that loads every title in the chosen order (upstream's could skip some).
 
 **Keep requests from the library**: the same tab ("Library") lets any user ask
 to keep a title that is not in the deletion queue (for a queued one, the button

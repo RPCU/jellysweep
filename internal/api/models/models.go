@@ -34,6 +34,8 @@ type UserMediaItem struct {
 	CleanupMode string `json:"CleanupMode,omitempty"`
 	// Keep count for TV series cleanup (only applies to MediaTypeTV)
 	KeepCount int `json:"KeepCount,omitempty"`
+	// KeepDays is how long an accepted keep request protects the item.
+	KeepDays int `json:"KeepDays,omitempty"`
 	// Request info without revealing who requested
 	Request *UserRequestInfo `json:"Request,omitempty"`
 }

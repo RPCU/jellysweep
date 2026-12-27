@@ -7,14 +7,14 @@ import (
 )
 
 templ AdminPanel(user *models.User, requestedMedia []models.AdminMediaItem, mediaItems []models.AdminMediaItem, pendingCount int, isDryRun bool) {
-	@templates.LayoutWithPendingRequests("Admin Panel", user, pendingCount, isDryRun) {
+	@templates.LayoutWithPendingRequests("Admin", user, pendingCount, isDryRun) {
 		<div class="space-y-6">
 			<!-- Header -->
 			<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between">
 				<div>
-					<h1 class="text-3xl font-bold text-gray-100">Admin Panel</h1>
+					<h1 class="text-3xl font-bold text-gray-100">Admin</h1>
 					<p class="mt-1 text-sm text-gray-400">
-						Manage keep and deletion requests and media content
+						Answer requests and decide what stays.
 					</p>
 				</div>
 				<div class="mt-4 sm:mt-0">
@@ -67,8 +67,8 @@ templ AdminPanel(user *models.User, requestedMedia []models.AdminMediaItem, medi
 
 templ AdminTabs(requestedMedia []models.AdminMediaItem, mediaItems []models.AdminMediaItem) {
 	@components.TabContainer("admin-tabs") {
-		@components.TabButton("approval-queue", "Approval Queue", `<svg class="w-4 h-4 mr-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`, true)
-		@components.TabButton("keep-sweep", "Keep or Sweep", `<svg class="w-4 h-4 mr-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 4V2a1 1 0 011-1h8a1 1 0 011 1v2h3a1 1 0 011 1v2a1 1 0 01-1 1h-1v12a2 2 0 01-2 2H6a2 2 0 01-2-2V8H3a1 1 0 01-1-1V5a1 1 0 011-1h3z"></path></svg>`, false)
+		@components.TabButton("approval-queue", "Requests", `<svg class="w-4 h-4 mr-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`, true)
+		@components.TabButton("keep-sweep", "Leaving soon", `<svg class="w-4 h-4 mr-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 4V2a1 1 0 011-1h8a1 1 0 011 1v2h3a1 1 0 011 1v2a1 1 0 01-1 1h-1v12a2 2 0 01-2 2H6a2 2 0 01-2-2V8H3a1 1 0 01-1-1V5a1 1 0 011-1h3z"></path></svg>`, false)
 		@components.TabButton("users", "Users", `<svg class="w-4 h-4 mr-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>`, false)
 	}
 	@components.TabContentContainer() {
@@ -139,9 +139,9 @@ templ KeepSweepEmptyState() {
 				<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path>
 			</svg>
 		</div>
-		<h3 class="text-xl font-semibold text-gray-300 mb-2">No media available for review</h3>
+		<h3 class="text-xl font-semibold text-gray-300 mb-2">Nothing is leaving</h3>
 		<p class="text-gray-500 mb-6">
-			All media has been reviewed or there are no items available for keep/delete decisions.
+			No title is waiting to be deleted.
 		</p>
 		<button
 			id="media-refresh-btn"

@@ -14,76 +14,13 @@ import (
 	"github.com/jon4hz/jellysweep/internal/api/models"
 	"github.com/jon4hz/jellysweep/web/templates"
 	"github.com/jon4hz/jellysweep/web/templates/components"
-	"strings"
-	"time"
 )
 
-// formatExactDate formats a time.Time as an exact date string for tooltips
-func formatExactDate(t time.Time) string {
-	return t.Format("January 2, 2006 at 15:04 MST")
-}
-
-// getEpisodeTooltip generates a tooltip for episode cleanup mode
-func getEpisodeTooltip(keepCount int) string {
-	var b strings.Builder
-	b.WriteString("Unless requested otherwise, Jellysweep will delete ")
-	if keepCount <= 0 {
-		b.WriteString("all episodes.")
-		return b.String()
+func leavingCount(n int) string {
+	if n == 1 {
+		return "1 title leaving"
 	}
-	if keepCount == 1 {
-		b.WriteString("everything except the first episode.")
-		return b.String()
-	}
-
-	// Use written numbers for small values
-	var countText string
-	switch keepCount {
-	case 2:
-		countText = "two"
-	case 3:
-		countText = "three"
-	case 4:
-		countText = "four"
-	case 5:
-		countText = "five"
-	default:
-		countText = fmt.Sprintf("%d", keepCount)
-	}
-
-	b.WriteString(fmt.Sprintf("everything except the first %s episodes.", countText))
-	return b.String()
-}
-
-// getSeasonTooltip generates a tooltip for season cleanup mode
-func getSeasonTooltip(keepCount int) string {
-	var b strings.Builder
-	b.WriteString("Unless requested otherwise, Jellysweep will delete ")
-	if keepCount <= 0 {
-		b.WriteString("all seasons.")
-		return b.String()
-	}
-	if keepCount == 1 {
-		b.WriteString("everything except the first season.")
-		return b.String()
-	}
-
-	// Use written numbers for small values
-	var countText string
-	switch keepCount {
-	case 2:
-		countText = "two"
-	case 3:
-		countText = "three"
-	case 4:
-		countText = "four"
-	case 5:
-		countText = "five"
-	default:
-		countText = fmt.Sprintf("%d", keepCount)
-	}
-	b.WriteString(fmt.Sprintf("everything except the first %s seasons.", countText))
-	return b.String()
+	return fmt.Sprintf("%d titles leaving", n)
 }
 
 func Dashboard(user *models.User, mediaItems []models.UserMediaItem, isDryRun bool) templ.Component {
@@ -196,12 +133,12 @@ func DashboardContent(user *models.User, mediaItems []models.UserMediaItem) temp
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"space-y-6\"><!-- Header --><div class=\"flex flex-col sm:flex-row sm:items-center sm:justify-between\"><div><h1 class=\"text-3xl font-bold text-gray-100\">Media Dashboard</h1><p class=\"mt-1 text-sm text-gray-400\">Manage media scheduled for deletion from your libraries</p></div><div class=\"mt-4 sm:mt-0\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"space-y-6\"><!-- Header --><div class=\"flex flex-col sm:flex-row sm:items-center sm:justify-between\"><div><h1 class=\"text-3xl font-bold text-gray-100\">Library cleanup</h1><p class=\"mt-1 text-sm text-gray-400\">Titles nobody watches leave to make room for new ones. Press Keep on anything you still want.</p></div><div class=\"mt-4 sm:mt-0\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if len(mediaItems) == 0 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<span class=\"inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-green-900 text-green-200\">No items scheduled for deletion</span>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<span class=\"inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-green-900 text-green-200\">Nothing is leaving</span>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -211,15 +148,15 @@ func DashboardContent(user *models.User, mediaItems []models.UserMediaItem) temp
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var6 string
-			templ_7745c5c3_Var6, templ_7745c5c3_Err = templ.JoinStringErrs(len(mediaItems))
+			templ_7745c5c3_Var6, templ_7745c5c3_Err = templ.JoinStringErrs(leavingCount(len(mediaItems)))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/pages/dashboard.templ`, Line: 113, Col: 23}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/pages/dashboard.templ`, Line: 50, Col: 37}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var6))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, " items scheduled for deletion</span>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "</span>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -318,11 +255,15 @@ func DashboardTabs(mediaItems []models.UserMediaItem) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = components.TabButton("deletion-queue", "Overview", `<svg class="w-4 h-4 mr-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>`, true).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = components.TabButton("deletion-queue", "Leaving soon", `<svg class="w-4 h-4 mr-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>`, true).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			templ_7745c5c3_Err = components.TabButton("request-deletion", "Library", `<svg class="w-4 h-4 mr-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z"></path></svg>`, false).Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = components.TabButton("my-requests", "My requests", `<svg class="w-4 h-4 mr-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path></svg>`, false).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -394,8 +335,30 @@ func DashboardTabs(mediaItems []models.UserMediaItem) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templ_7745c5c3_Var12 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+				templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+				templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+				if !templ_7745c5c3_IsBuffer {
+					defer func() {
+						templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+						if templ_7745c5c3_Err == nil {
+							templ_7745c5c3_Err = templ_7745c5c3_BufErr
+						}
+					}()
+				}
+				ctx = templ.InitializeContext(ctx)
+				templ_7745c5c3_Err = components.MyRequestsTab().Render(ctx, templ_7745c5c3_Buffer)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				return nil
+			})
+			templ_7745c5c3_Err = components.TabContent("my-requests", false).Render(templ.WithChildren(ctx, templ_7745c5c3_Var12), templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
 			if len(mediaItems) > 0 {
-				templ_7745c5c3_Var12 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+				templ_7745c5c3_Var13 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 					templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 					templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
 					if !templ_7745c5c3_IsBuffer {
@@ -413,7 +376,7 @@ func DashboardTabs(mediaItems []models.UserMediaItem) templ.Component {
 					}
 					return nil
 				})
-				templ_7745c5c3_Err = components.TabContent("cleanup-timeline", false).Render(templ.WithChildren(ctx, templ_7745c5c3_Var12), templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = components.TabContent("cleanup-timeline", false).Render(templ.WithChildren(ctx, templ_7745c5c3_Var13), templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -445,7 +408,7 @@ func EmptyState() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "<div class=\"text-center py-12\"><div class=\"mx-auto w-24 h-24 bg-gray-800 rounded-full flex items-center justify-center mb-6\"><svg class=\"w-12 h-12 text-gray-600\" fill=\"none\" stroke=\"currentColor\" viewBox=\"0 0 24 24\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4\"></path></svg></div><h3 class=\"text-xl font-semibold text-gray-300 mb-2\">No media scheduled for deletion</h3><p class=\"text-gray-500 mb-6\">All your media is safe! Check back later or refresh to see if anything changes.</p><button id=\"refresh-btn\" class=\"inline-flex items-center px-4 py-2 border border-gray-600 rounded-md shadow-sm text-sm font-medium text-gray-300 bg-gray-700 hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors duration-200\"><svg class=\"w-4 h-4 mr-2\" fill=\"none\" stroke=\"currentColor\" viewBox=\"0 0 24 24\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15\"></path></svg> Refresh</button></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "<div class=\"text-center py-12\"><div class=\"mx-auto w-24 h-24 bg-gray-800 rounded-full flex items-center justify-center mb-6\"><svg class=\"w-12 h-12 text-gray-600\" fill=\"none\" stroke=\"currentColor\" viewBox=\"0 0 24 24\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4\"></path></svg></div><h3 class=\"text-xl font-semibold text-gray-300 mb-2\">Nothing is leaving</h3><p class=\"text-gray-500 mb-6\">Everything stays for now. In the Library tab you can protect a title before its turn comes.</p></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -455,11 +418,10 @@ func EmptyState() templ.Component {
 
 func dashboardScripts() templ.ComponentScript {
 	return templ.ComponentScript{
-		Name: `__templ_dashboardScripts_6172`,
-		Function: `function __templ_dashboardScripts_6172(){// Initialize all functionality when DOM loads
+		Name: `__templ_dashboardScripts_099e`,
+		Function: `function __templ_dashboardScripts_099e(){// Initialize all functionality when DOM loads
 	document.addEventListener('DOMContentLoaded', function() {
 		initializeTabs('dashboard-tabs');
-		initializeDashboardGrid();
 		initializeMediaRequests();
 
 		// Initialize optimized charts from stats component
@@ -467,62 +429,6 @@ func dashboardScripts() templ.ComponentScript {
 			window.initializeOptimizedCharts();
 		}
 	});
-
-	function initializeDashboardGrid() {
-		// Initialize the media grid with data from the JSON script
-		const dataScript = document.getElementById('media-items-data');
-		if (dataScript && window.dashboardMediaGridManager) {
-			try {
-				const mediaItems = JSON.parse(dataScript.textContent);
-				// Convert database.Media to client format
-				const clientItems = mediaItems.map(item => ({
-					...item,
-					// Ensure proper data format for client-side handling
-					id: item.ID || item.id,
-					title: item.Title || item.title,
-					library: item.LibraryName || item.library, // database.Media uses LibraryName
-					posterURL: item.PosterURL || item.posterURL,
-					fileSize: parseInt(item.FileSize || item.fileSize || 0),
-					deletionTimestamp: item.EstimatedDeleteAt ? new Date(item.EstimatedDeleteAt).getTime() : 0, // database.Media uses EstimatedDeleteAt
-					hasRequested: (item.Request && item.Request.ID) || item.hasRequested || false, // Check if Request exists
-					canRequest: !item.Unkeepable && (item.canRequest !== false), // database.Media uses Unkeepable (inverted)
-					mustDelete: item.Unkeepable || item.mustDelete || false,
-					cleanupMode: item.CleanupMode || "",
-					keepCount: parseInt(item.KeepCount || 0),
-					type: item.MediaType || item.type, // database.Media uses MediaType
-					year: parseInt(item.Year || item.year || 0)
-				}));
-
-				// Set items in the grid manager
-				window.dashboardMediaGridManager.setItems(clientItems);
-			} catch (error) {
-				console.error('Error initializing dashboard grid:', error);
-				// Fallback to original grid if there's an error
-				showFallbackGrid();
-			}
-		}
-
-		// Setup refresh button - works for both empty state and grid state
-		const refreshBtn = document.getElementById('refresh-btn');
-		if (refreshBtn) {
-			refreshBtn.addEventListener('click', function() {
-				// Always fetch fresh data from the backend
-				refreshMedia();
-			});
-		}
-	}
-
-	function showFallbackGrid() {
-		// Show the original static grid if the optimized version fails
-		const container = document.getElementById('media-grid-container');
-		const loading = document.getElementById('dashboard-loading');
-		if (container) container.style.display = 'none';
-		if (loading) loading.style.display = 'none';
-
-		// Show any existing static grid
-		const staticGrid = document.getElementById('static-media-grid');
-		if (staticGrid) staticGrid.style.display = 'grid';
-	}
 
 	function initializeMediaRequests() {
 		// Simple event delegation for all request buttons
@@ -546,7 +452,7 @@ func dashboardScripts() templ.ComponentScript {
 		if (!mediaId || button.disabled) return;
 
 		const buttonId = button.id;
-		const originalContent = window.setButtonLoading(buttonId, 'Submitting...');
+		const originalContent = window.setButtonLoading(buttonId, 'Sending…');
 		if (!originalContent) return;
 
 		window.makeApiRequestEnhanced('/api/media/' + mediaId + '/request-keep', {
@@ -565,6 +471,7 @@ func dashboardScripts() templ.ComponentScript {
 				// Use the message from the API response
 				const message = data.message || 'Request submitted successfully';
 				window.showToast(message, 'success');
+				window.loadMyRequests?.();
 
 				// Check if request was auto-approved by looking at the message
 				const wasAutoApproved = data.autoApproved === true;
@@ -612,12 +519,14 @@ func dashboardScripts() templ.ComponentScript {
 						}, 300);
 					}
 				} else {
-					// Manual approval needed: Update button to show request submitted
-					window.setButtonSuccess(buttonId, 'Request Submitted', '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>');
-
-					// Update button styling
-					button.classList.remove('btn-primary');
-					button.classList.add('btn-secondary', 'opacity-50', 'cursor-not-allowed');
+					// Shown as requested from now on, filters included
+					const grid = window.dashboardMediaGridManager;
+					const item = grid?.allItems.find(i => String(i.id) === String(mediaId));
+					if (item) item.hasRequested = true;
+					const note = document.createElement('p');
+					note.className = 'text-sm text-yellow-200';
+					note.textContent = 'Keep requested, waiting for an admin.';
+					button.replaceWith(note);
 				}
 			} else {
 				throw new Error(data.message || 'Unknown error');
@@ -630,76 +539,9 @@ func dashboardScripts() templ.ComponentScript {
 		});
 	}
 
-	function refreshMedia() {
-		const buttonId = 'refresh-btn';
-		const originalContent = window.setButtonLoading(buttonId, 'Refreshing...');
-		if (!originalContent) return;
-
-		// Use the consistent API approach - /api/media with refresh=true parameter
-		window.makeApiRequestEnhanced('/api/media?refresh=true', {
-			method: 'GET',
-			showProgress: true,
-			onProgress: function(status, error) {
-				if (status === 'error') {
-					console.error('Refresh Error:', error);
-					window.showToast('Failed to refresh data: ' + error.message, 'error');
-					window.restoreButton(buttonId, originalContent);
-				}
-			}
-		})
-		.then(data => {
-			if (data.success) {
-				const hasItemsNow = data.mediaItems && data.mediaItems.length > 0;
-				const hadItemsBefore = window.dashboardMediaGridManager && window.dashboardMediaGridManager.getItems && window.dashboardMediaGridManager.getItems().length > 0;
-
-				// If we're transitioning from empty to having items, or vice versa, reload the page
-				if (hasItemsNow !== hadItemsBefore) {
-					window.showToast('Data refreshed successfully - reloading page', 'success');
-					setTimeout(() => {
-						window.location.reload();
-					}, 1000);
-					return;
-				}
-
-				// Update the grid with new data
-				if (window.dashboardMediaGridManager) {
-					const clientItems = data.mediaItems.map(item => ({
-						...item,
-						// Convert database.Media to client format
-						id: item.ID || item.id,
-						title: item.Title || item.title,
-						library: item.LibraryName || item.library, // database.Media uses LibraryName
-						posterURL: item.PosterURL || item.posterURL,
-						fileSize: parseInt(item.FileSize || item.fileSize || 0),
-						deletionTimestamp: item.EstimatedDeleteAt ? new Date(item.EstimatedDeleteAt).getTime() : 0, // database.Media uses EstimatedDeleteAt
-						hasRequested: (item.Request && item.Request.ID) || item.hasRequested || false,
-						canRequest: !item.Unkeepable && (item.canRequest !== false), // database.Media uses Unkeepable (inverted)
-						mustDelete: item.Unkeepable || item.mustDelete || false,
-						cleanupMode: item.cleanupMode || "",
-						keepCount: parseInt(item.keepCount || 0),
-						type: item.MediaType || item.type, // database.Media uses MediaType
-						year: parseInt(item.Year || item.year || 0)
-					}));
-
-					window.dashboardMediaGridManager.setItems(clientItems);
-					window.dashboardMediaGridManager.refresh();
-				}
-
-				window.showToast('Data refreshed successfully', 'success');
-				window.restoreButton(buttonId, originalContent);
-			} else {
-				throw new Error(data.message || 'Failed to get refreshed data');
-			}
-		})
-		.catch(error => {
-			console.error('Error:', error);
-			window.showToast('Failed to refresh data: ' + error.message, 'error');
-			window.restoreButton(buttonId, originalContent);
-		});
-	}
 }`,
-		Call:       templ.SafeScript(`__templ_dashboardScripts_6172`),
-		CallInline: templ.SafeScriptInline(`__templ_dashboardScripts_6172`),
+		Call:       templ.SafeScript(`__templ_dashboardScripts_099e`),
+		CallInline: templ.SafeScriptInline(`__templ_dashboardScripts_099e`),
 	}
 }
 
@@ -730,27 +572,11 @@ func OverviewTab(mediaItems []models.UserMediaItem) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<!-- Show loading spinner initially --> <div id=\"dashboard-loading\" class=\"hidden\">")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = components.LoadingSpinnerLarge().Render(ctx, templ_7745c5c3_Buffer)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "</div><!-- Optimized Media Grid --> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<!-- Optimized Media Grid --> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			templ_7745c5c3_Err = components.DashboardMediaGrid(mediaItems, 14).Render(ctx, templ_7745c5c3_Buffer)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<!-- Pass data to JavaScript --> ")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templ.JSONScript("media-items-data", mediaItems).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

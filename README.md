@@ -42,7 +42,7 @@ ______________________________________________________________________
     - [Dashboard Overview](#dashboard-overview)
     - [Statistics Dashboard](#statistics-dashboard)
     - [Admin Panel - Keep Requests](#admin-panel---keep-requests)
-    - [Admin Panel - Keep or Sweep](#admin-panel---keep-or-sweep)
+    - [Admin - Leaving soon](#admin---leaving-soon)
     - [Scheduler Panel](#scheduler-panel)
   - [🔧 Installation](#-installation)
     - [Prerequisites](#prerequisites)
@@ -157,7 +157,7 @@ ______________________________________________________________________
 
 *Admin interface for reviewing and approving user keep requests*
 
-### Admin Panel - Keep or Sweep
+### Admin - Leaving soon
 
 <img src="assets/screenshots/keep_or_sweep.png" alt="Admin Keep or Sweep" width="75%">
 

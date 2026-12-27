@@ -1,7 +1,7 @@
 package components
 
 templ TabContainer(id string) {
-	<div class="flex justify-start mb-6 overflow-x-auto">
+	<div class="flex justify-start mb-4 overflow-x-auto">
 		<div class="inline-flex bg-gray-800/90 backdrop-blur-sm rounded-xl p-1.5 border border-gray-700/20 shadow-lg min-w-max">
 			<nav class="flex space-x-1 relative" id={ id + "-nav" }>
 				<!-- Animated sliding background -->
@@ -15,12 +15,14 @@ templ TabContainer(id string) {
 templ TabButton(id string, label string, icon string, active bool) {
 	<button
 		id={ id }
-		class={ "tab-button relative z-10 flex items-center px-3 sm:px-5 py-3 text-sm font-semibold rounded-lg transition-all duration-300 shadow-sm whitespace-nowrap",
+		class={ "tab-button relative z-10 flex items-center px-2 sm:px-5 py-3 text-[13px] sm:text-sm font-semibold rounded-lg transition-all duration-300 shadow-sm whitespace-nowrap",
 			templ.KV("tab-active text-white", active),
 			templ.KV("text-gray-400 hover:text-gray-200 hover:bg-gray-700/30", !active) }
 		data-tab={ id }
 	>
-		@templ.Raw(icon)
+		<span class="hidden sm:inline-flex">
+			@templ.Raw(icon)
+		</span>
 		<span class="hidden sm:inline">{ label }</span>
 		<span class="inline sm:hidden">{ label }</span>
 	</button>
@@ -56,6 +58,7 @@ templ TabsScript() {
 			tabButtons.forEach(button => {
 				button.addEventListener('click', function() {
 					const targetTab = this.getAttribute('data-tab');
+					history.replaceState(null, '', '#' + targetTab);
 
 					// Update button states
 					tabButtons.forEach(btn => {
@@ -105,6 +108,10 @@ templ TabsScript() {
 					tabSlider.style.top = '0px';
 				}
 			}
+
+			// A reload or a shared link opens the same tab
+			const wanted = [...tabButtons].find(button => '#' + button.getAttribute('data-tab') === location.hash);
+			if (wanted) wanted.click();
 
 			// Update slider on window resize
 			window.addEventListener('resize', updateSliderPosition);
