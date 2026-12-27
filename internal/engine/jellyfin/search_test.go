@@ -64,3 +64,48 @@ func TestGetLibraryItemResolvesLibraryFromPath(t *testing.T) {
 	require.NoError(t, err)
 	require.Nil(t, got)
 }
+
+// Federation plugins put other servers' titles into our libraries as links.
+func TestOtherServersTitlesAreIgnored(t *testing.T) {
+	client, server := newTestClient(t)
+	server.JSON("GET /Library/MediaFolders", queryResult([]jellyfinAPI.BaseItemDto{
+		item("lib-movies", "Movies", jellyfinAPI.BASEITEMKIND_COLLECTION_FOLDER),
+	}, 1))
+	server.JSON("GET /Library/VirtualFolders", []jellyfinAPI.VirtualFolderInfo{virtualFolder("Movies", "/media/movies")})
+	server.Handle("GET /Items", func(w http.ResponseWriter, r *http.Request) {
+		local := func(id string) jellyfinAPI.BaseItemDto {
+			dto := item(id, id, jellyfinAPI.BASEITEMKIND_MOVIE)
+			dto.SetPath("/media/movies/" + id + ".mkv")
+			dto.SetLocationType(jellyfinAPI.LOCATIONTYPE_FILE_SYSTEM)
+			return dto
+		}
+		remote := item("theirs", "theirs", jellyfinAPI.BASEITEMKIND_MOVIE)
+		remote.SetPath("msfp://paired/movie/tmdb/949")
+		linked := item("linked", "linked", jellyfinAPI.BASEITEMKIND_MOVIE) // no path in the answer
+		linked.SetLocationType(jellyfinAPI.LOCATIONTYPE_REMOTE)
+		if r.URL.Query().Get("ids") == "theirs" {
+			httptestutil.WriteJSON(t, w, queryResult([]jellyfinAPI.BaseItemDto{remote}, 1))
+			return
+		}
+		httptestutil.WriteJSON(t, w, queryResult([]jellyfinAPI.BaseItemDto{local("a"), remote, local("b"), linked, local("c")}, 5))
+	})
+
+	all, err := client.GetJellyfinItems(t.Context())
+	require.NoError(t, err)
+	require.Len(t, all, 3)
+
+	page, total, err := client.BrowseItems(t.Context(), BrowseOptions{Library: "Movies", Offset: 1, Limit: 2})
+	require.NoError(t, err)
+	require.EqualValues(t, 3, total, "the count leaves them out too")
+	require.Len(t, page, 2, "a page is full even when some titles are left out")
+	require.Equal(t, "b", page[0].GetId())
+	require.Equal(t, "c", page[1].GetId())
+
+	page, _, err = client.BrowseItems(t.Context(), BrowseOptions{Library: "Movies", Offset: 24, Limit: 24})
+	require.NoError(t, err)
+	require.Empty(t, page)
+
+	got, err := client.GetLibraryItem(t.Context(), "theirs")
+	require.NoError(t, err)
+	require.Nil(t, got, "nobody can ask to delete or keep it")
+}

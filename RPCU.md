@@ -33,6 +33,9 @@ series have one too, cached 5 min).
   admin panel; admin requests are marked as auto-approved).
   Code: `internal/notify/discord/`.
 
+**Other servers' titles** (Jellyfin federation plugins, path `msfp://…`) are
+ignored everywhere: not listed, not counted, never deleted.
+
 **Keep forever**: an admin protects any title without an end, from the library,
 a keep request or the deletion queue ("Forever"), and ends it from the library
 ("End"). It is a keep request with `protected_until` in the year 9999; upstream

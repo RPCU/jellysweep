@@ -39,23 +39,17 @@ func (c *Client) BrowseItems(ctx context.Context, opts BrowseOptions) ([]arr.Jel
 		return nil, 0, err
 	}
 
-	// One library pages directly. Several libraries are merged: each returns
-	// its first offset+limit items, which are then sorted together and sliced.
-	start, limit := opts.Offset, opts.Limit
-	if len(folders) > 1 {
-		start, limit = 0, opts.Offset+opts.Limit
-	}
-
+	// Jellyfin cannot leave out other servers' titles, so each library is
+	// listed whole, then they are merged, sorted together and sliced here.
 	results := make([][]arr.JellyfinItem, len(folders))
-	counts := make([]int32, len(folders))
 	g, gctx := errgroup.WithContext(ctx)
 	for i, folder := range folders {
 		g.Go(func() (err error) {
-			results[i], counts[i], err = c.queryLibrary(gctx, folder, func(req jellyfin.ApiGetItemsRequest) jellyfin.ApiGetItemsRequest {
+			results[i], err = c.queryLibrary(gctx, folder, func(req jellyfin.ApiGetItemsRequest) jellyfin.ApiGetItemsRequest {
 				if opts.Query != "" {
 					req = req.SearchTerm(opts.Query)
 				}
-				return req.StartIndex(start).Limit(limit).SortBy(sortBy).SortOrder(order).
+				return req.SortBy(sortBy).SortOrder(order).
 					Fields([]jellyfin.ItemFields{jellyfin.ITEMFIELDS_DATE_CREATED, jellyfin.ITEMFIELDS_MEDIA_SOURCES, jellyfin.ITEMFIELDS_PROVIDER_IDS})
 			})
 			return err
@@ -65,18 +59,20 @@ func (c *Client) BrowseItems(ctx context.Context, opts BrowseOptions) ([]arr.Jel
 		return nil, 0, err
 	}
 	items := slices.Concat(results...)
-	var total int32
-	for _, count := range counts {
-		total += count
-	}
-
+	total := len(items)
 	if len(folders) > 1 {
 		slices.SortStableFunc(items, browseCompare(opts.Sort))
-		lo := min(int(opts.Offset), len(items))
-		hi := min(lo+int(opts.Limit), len(items))
-		items = items[lo:hi]
 	}
-	return items, total, nil
+	lo := min(int(opts.Offset), total)
+	hi := min(lo+int(opts.Limit), total)
+	return items[lo:hi], int32(total), nil //nolint:gosec // a library's title count
+}
+
+// isFromOtherServer tells whether an item is only a link to another server's
+// media (federation plugins: path "msfp://…"). It takes no space here and is
+// not ours to delete or keep, so jellysweep ignores it.
+func isFromOtherServer(item jellyfin.BaseItemDto) bool {
+	return item.GetLocationType() == jellyfin.LOCATIONTYPE_REMOTE || strings.Contains(item.GetPath(), "://")
 }
 
 // GetLibraryItem returns a movie or series by its Jellyfin ID, or nil if it is
@@ -105,6 +101,9 @@ func (c *Client) GetLibraryItem(ctx context.Context, itemID string) (*arr.Jellyf
 		return nil, nil
 	}
 	item := itemsResp.GetItems()[0]
+	if isFromOtherServer(item) {
+		return nil, nil
+	}
 
 	library := libraryForPath(virtualFolders, item.GetPath(), func(name string) bool {
 		cfg := c.cfg.GetLibraryConfig(name)
@@ -164,8 +163,8 @@ func (c *Client) enabledFolders(ctx context.Context, only string) ([]jellyfin.Ba
 }
 
 // queryLibrary runs a movie/series query in one library and tags each result
-// with the library name.
-func (c *Client) queryLibrary(ctx context.Context, folder jellyfin.BaseItemDto, configure func(jellyfin.ApiGetItemsRequest) jellyfin.ApiGetItemsRequest) ([]arr.JellyfinItem, int32, error) {
+// with the library name. Other servers' titles are left out.
+func (c *Client) queryLibrary(ctx context.Context, folder jellyfin.BaseItemDto, configure func(jellyfin.ApiGetItemsRequest) jellyfin.ApiGetItemsRequest) ([]arr.JellyfinItem, error) {
 	req := c.jellyfin.LibraryAPI.GetItems(ctx).
 		ParentId(folder.GetId()).
 		Recursive(true).
@@ -177,15 +176,18 @@ func (c *Client) queryLibrary(ctx context.Context, folder jellyfin.BaseItemDto, 
 		})
 	itemsResp, resp, err := configure(req).Execute()
 	if err != nil {
-		return nil, 0, fmt.Errorf("failed to query library %s: %w", folder.GetName(), err)
+		return nil, fmt.Errorf("failed to query library %s: %w", folder.GetName(), err)
 	}
 	_ = resp.Body.Close()
 
 	items := make([]arr.JellyfinItem, 0, len(itemsResp.GetItems()))
 	for _, item := range itemsResp.GetItems() {
+		if isFromOtherServer(item) {
+			continue
+		}
 		items = append(items, arr.JellyfinItem{BaseItemDto: item, ParentLibraryName: folder.GetName()})
 	}
-	return items, itemsResp.GetTotalRecordCount(), nil
+	return items, nil
 }
 
 func browseSort(sort string) ([]jellyfin.ItemSortBy, []jellyfin.SortOrder) {

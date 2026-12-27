@@ -91,6 +91,9 @@ func (c *Client) fetchJellyfinItems(ctx context.Context) ([]arr.JellyfinItem, er
 
 		// Wrap the jellyfin item dto to include the library name instead of ID
 		for _, item := range libraryItems {
+			if isFromOtherServer(item) {
+				continue
+			}
 			wrappedItem := arr.JellyfinItem{
 				BaseItemDto:       item,
 				ParentLibraryName: libraryName, // Store library name directly
