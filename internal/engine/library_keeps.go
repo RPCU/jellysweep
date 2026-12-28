@@ -490,3 +490,68 @@ func (e *Engine) GetUserLibraryKeeps(ctx context.Context, userID uint) ([]databa
 	}
 	return keeps, nil
 }
+
+// RequestKeepAs is RequestKeep for someone known by name only, who may never
+// have signed in here.
+func (e *Engine) RequestKeepAs(ctx context.Context, jellyfinID, username string, isAdmin, forever bool) (bool, error) {
+	user, err := e.db.GetOrCreateUser(ctx, username)
+	if err != nil {
+		return false, fmt.Errorf("failed to get user: %w", err)
+	}
+	return e.RequestKeep(ctx, jellyfinID, user.ID, user.Username, isAdmin, forever)
+}
+
+// TitleStatus is what is planned for a title of the library.
+type TitleStatus struct {
+	// DeleteAt is set when the title is in the deletion queue.
+	DeleteAt *time.Time `json:"deleteAt,omitempty"`
+	// Unkeepable is set when an admin declined to keep it.
+	Unkeepable     bool       `json:"unkeepable"`
+	ProtectedUntil *time.Time `json:"protectedUntil,omitempty"`
+	Forever        bool       `json:"forever"`
+	KeepRequested  bool       `json:"keepRequested"`
+	// DeletionRequested is set when someone's deletion request is pending or approved.
+	DeletionRequested bool `json:"deletionRequested"`
+}
+
+// GetTitleStatus looks up a title by its Jellyfin ID, without asking Jellyfin.
+func (e *Engine) GetTitleStatus(ctx context.Context, jellyfinID string) (*TitleStatus, error) {
+	queued, err := e.liveMediaByJellyfinID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	status := &TitleStatus{}
+	if media, ok := queued[jellyfinID]; ok {
+		if isProtected(media) {
+			status.ProtectedUntil = media.ProtectedUntil
+		} else {
+			at := media.EstimatedDeleteAt
+			if at.IsZero() {
+				at = media.DefaultDeleteAt
+			}
+			status.DeleteAt, status.Unkeepable = &at, media.Unkeepable
+			status.KeepRequested = media.Request.ID != 0 && media.Request.Status == database.RequestStatusPending
+		}
+	}
+	active, err := e.db.GetActiveLibraryKeeps(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if keep := findKeep(active, jellyfinID, ""); keep != nil {
+		status.ProtectedUntil, status.DeleteAt = keep.ProtectedUntil, nil
+	}
+	pending, err := e.db.GetPendingLibraryKeeps(ctx)
+	if err != nil {
+		return nil, err
+	}
+	status.KeepRequested = status.KeepRequested || findKeep(pending, jellyfinID, "") != nil
+	status.Forever = IsForever(status.ProtectedUntil)
+
+	switch _, err := e.db.GetActiveDeletionRequestByJellyfinID(ctx, jellyfinID); {
+	case err == nil:
+		status.DeletionRequested = true
+	case !errors.Is(err, gorm.ErrRecordNotFound):
+		return nil, err
+	}
+	return status, nil
+}

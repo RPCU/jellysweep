@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"charm.land/log/v2"
 	"github.com/gin-gonic/gin"
 	"github.com/jon4hz/jellysweep/internal/database"
 	"github.com/jon4hz/jellysweep/internal/engine"
@@ -27,8 +28,8 @@ func (h *PluginHandler) GetHealth(c *gin.Context) {
 	c.JSON(200, gin.H{"status": "ok"})
 }
 
-// RequestDeletionBody is who asks for a deletion with the button in Jellyfin.
-type RequestDeletionBody struct {
+// PluginRequestBody is who asks for something with the buttons in Jellyfin.
+type PluginRequestBody struct {
 	Username string `json:"username"`
 	IsAdmin  bool   `json:"is_admin"` // a Jellyfin administrator, who may delete the title there anyway
 }
@@ -36,13 +37,42 @@ type RequestDeletionBody struct {
 // RequestDeletion requests the deletion of a library item for a Jellyfin user.
 // The plugin vouches for the user with the API key.
 func (h *PluginHandler) RequestDeletion(c *gin.Context) {
-	var body RequestDeletionBody
-	if err := c.ShouldBindJSON(&body); err != nil || strings.TrimSpace(body.Username) == "" {
-		jsonError(c, http.StatusBadRequest, "Username is required")
+	body, ok := pluginRequest(c)
+	if !ok {
 		return
 	}
 	autoApproved, err := h.engine.RequestDeletionAs(c.Request.Context(), c.Param("jellyfinId"), body.Username, body.IsAdmin)
 	answerDeletionRequest(c, autoApproved, err)
+}
+
+// RequestKeep requests the protection of a library item for a Jellyfin user.
+func (h *PluginHandler) RequestKeep(c *gin.Context) {
+	body, ok := pluginRequest(c)
+	if !ok {
+		return
+	}
+	autoApproved, err := h.engine.RequestKeepAs(c.Request.Context(), c.Param("jellyfinId"), body.Username, body.IsAdmin, wantsForever(c))
+	answerKeepRequest(c, autoApproved, err)
+}
+
+// GetTitle says what is planned for a library item.
+func (h *PluginHandler) GetTitle(c *gin.Context) {
+	status, err := h.engine.GetTitleStatus(c.Request.Context(), c.Param("jellyfinId"))
+	if err != nil {
+		log.Error("Title status failed", "error", err)
+		jsonError(c, http.StatusInternalServerError, "Failed to look up the title")
+		return
+	}
+	c.JSON(http.StatusOK, status)
+}
+
+func pluginRequest(c *gin.Context) (PluginRequestBody, bool) {
+	var body PluginRequestBody
+	if err := c.ShouldBindJSON(&body); err != nil || strings.TrimSpace(body.Username) == "" {
+		jsonError(c, http.StatusBadRequest, "Username is required")
+		return body, false
+	}
+	return body, true
 }
 
 // CheckMediaItemRequest represents the request structure for checking a media item.

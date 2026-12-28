@@ -33,15 +33,16 @@ series have one too, cached 5 min).
   admin panel; admin requests are marked as auto-approved).
   Code: `internal/notify/discord/`.
 
-**Button in Jellyfin**: `jellyfin-plugin/` (C#, image
-`zot.rpcu.io/public/jellysweep-jellyfin:<sha8>`) puts "Ask to delete" on the page
-of films and shows in Jellyfin's web page. The plugin calls
-`POST /plugin/library/:jellyfinId/request-delete` with the API key and the name of
-the signed-in Jellyfin user; the rest is a normal deletion request. Requests of
-Jellyfin administrators are approved right away, as they may delete the title in
-Jellyfin anyway. Set `JELLYSWEEP_URL` and `JELLYSWEEP_API_KEY` for Jellyfin, the
-same key for Jellysweep. It is built for one Jellyfin version: rebuild it before
-each upgrade.
+**Buttons in Jellyfin**: `jellyfin-plugin/` (C#, image
+`zot.rpcu.io/public/jellysweep-jellyfin:<sha8>`) puts "Ask to keep" and "Ask to
+delete" on the page of films and shows in Jellyfin's web page, and says when a
+title leaves or how long it is kept. The plugin calls, with the API key,
+`GET /plugin/library/:jellyfinId` and `POST` `…/request-delete` or `…/request-keep`
+with the name of the signed-in Jellyfin user; the rest is a normal request.
+Requests of Jellyfin administrators are approved right away, as they may delete
+the title in Jellyfin anyway. Set `JELLYSWEEP_URL` and `JELLYSWEEP_API_KEY` for
+Jellyfin, the same key for Jellysweep. It is built for one Jellyfin version:
+rebuild it before each upgrade.
 
 **Other servers' titles** (Jellyfin federation plugins, path `msfp://…`) are
 ignored everywhere: not listed, not counted, never deleted.

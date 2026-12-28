@@ -66,3 +66,34 @@ func TestLibraryKeepFlowOverRealRoutes(t *testing.T) {
 	resp, _ = alice.postJSON("/api/deletion-requests/"+idOf(body)+"/cancel", nil)
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 }
+
+func TestKeepAndStatusFromJellyfin(t *testing.T) {
+	f := newFixture(t)
+	f.withLibrary("Old Movie", "Other Film")
+	plugin := f.anonymous()
+	key := []string{"X-API-Key", pluginAPIKey}
+	status := func(id string) map[string]any {
+		resp, body := plugin.get("/plugin/library/"+id, key...)
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+		return body
+	}
+
+	resp, _ := plugin.get("/plugin/library/jf-Old%20Movie")
+	require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+	require.Equal(t, false, status("jf-Old%20Movie")["keepRequested"])
+
+	resp, body := plugin.postJSON("/plugin/library/jf-Old%20Movie/request-keep", map[string]any{"username": "alice"}, key...)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.Equal(t, false, body["autoApproved"])
+	require.Equal(t, true, status("jf-Old%20Movie")["keepRequested"])
+
+	resp, body = plugin.postJSON("/plugin/library/jf-Other%20Film/request-keep?forever=1", map[string]any{"username": "root", "is_admin": true}, key...)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.Equal(t, true, body["autoApproved"])
+	require.Equal(t, true, status("jf-Other%20Film")["forever"])
+
+	media := f.createMedia(t, "Leaving", 2001)
+	leaving := status(media.JellyfinID)
+	require.NotNil(t, leaving["deleteAt"])
+	require.Equal(t, false, leaving["deletionRequested"])
+}

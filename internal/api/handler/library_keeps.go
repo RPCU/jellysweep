@@ -64,6 +64,11 @@ func (h *Handler) RequestKeep(c *gin.Context) {
 		return
 	}
 	autoApproved, err := h.engine.RequestKeep(c.Request.Context(), c.Param("jellyfinId"), user.ID, user.Username, user.IsAdmin, wantsForever(c))
+	answerKeepRequest(c, autoApproved, err)
+}
+
+// answerKeepRequest says what became of a new keep request.
+func answerKeepRequest(c *gin.Context, autoApproved bool, err error) {
 	if err != nil {
 		switch {
 		case errors.Is(err, engine.ErrKeepAlreadyRequested),

@@ -123,25 +123,41 @@ public class ButtonController(ILibraryManager library, IUserManager users) : Con
         return File(PageButton.Script, "text/javascript; charset=utf-8");
     }
 
-    /// <summary>Whether a title can be asked for: a film or show of this server.</summary>
+    /// <summary>What is planned for a title. Only for a film or show of this server.</summary>
     [HttpGet("Items/{id:guid}")]
     [Authorize]
-    public ActionResult Look(Guid id) => Find(id) is null ? NotFound() : NoContent();
+    public async Task<ActionResult> Look(Guid id, CancellationToken stop)
+        => Find(id) is null ? NotFound() : await Ask(HttpMethod.Get, $"{id:N}", null, stop).ConfigureAwait(false);
 
     /// <summary>Asks for a title's deletion.</summary>
     [HttpPost("Items/{id:guid}/RequestDeletion")]
     [Authorize]
-    public async Task<ActionResult> RequestDeletion(Guid id, CancellationToken stop)
+    public Task<ActionResult> RequestDeletion(Guid id, CancellationToken stop) => Send(id, "request-delete", stop);
+
+    /// <summary>Asks to keep a title.</summary>
+    [HttpPost("Items/{id:guid}/RequestKeep")]
+    [Authorize]
+    public Task<ActionResult> RequestKeep(Guid id, [FromQuery] bool forever, CancellationToken stop) => Send(id, forever ? "request-keep?forever=1" : "request-keep", stop);
+
+    private async Task<ActionResult> Send(Guid id, string what, CancellationToken stop)
     {
-        if (Find(id) is not { } found)
+        if (Find(id) is not { } user)
         {
             return NotFound(new { error = "Jellysweep doesn't look after this title." });
         }
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"{PageButton.Address}/plugin/library/{id:N}/request-delete")
+        var asked = new Asked(user.Username, user.HasPermission(PermissionKind.IsAdministrator));
+        return await Ask(HttpMethod.Post, $"{id:N}/{what}", asked, stop).ConfigureAwait(false);
+    }
+
+    private async Task<ActionResult> Ask(HttpMethod method, string path, Asked? asked, CancellationToken stop)
+    {
+        using var request = new HttpRequestMessage(method, $"{PageButton.Address}/plugin/library/{path}");
+        if (asked is not null)
         {
-            Content = JsonContent.Create(new Asked(found.User.Username, found.User.HasPermission(PermissionKind.IsAdministrator))),
-        };
+            request.Content = JsonContent.Create(asked);
+        }
+
         request.Headers.Add("X-API-Key", Key);
         try
         {
@@ -160,12 +176,12 @@ public class ButtonController(ILibraryManager library, IUserManager users) : Con
         return StatusCode(StatusCodes.Status502BadGateway, new { error = "Jellysweep didn't answer. Try again." });
     }
 
-    private (Jellyfin.Database.Implementations.Entities.User User, BaseItem Item)? Find(Guid id)
+    private Jellyfin.Database.Implementations.Entities.User? Find(Guid id)
         => PageButton.Address.Length > 0 && Key.Length > 0
             && Guid.TryParse(User.FindFirst("Jellyfin-UserId")?.Value, out var who) && who != Guid.Empty
             && users.GetUserById(who) is { } user
             && library.GetItemById<BaseItem>(id, user) is { } item && item is Movie or Series
             && item.Path is { Length: > 0 } path && !path.Contains("://", StringComparison.Ordinal) // another server's
-                ? (user, item)
+                ? user
                 : null;
 }
