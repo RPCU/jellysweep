@@ -88,6 +88,11 @@ func (h *Handler) RequestDeletion(c *gin.Context) {
 	}
 
 	autoApproved, err := h.engine.RequestDeletion(c.Request.Context(), c.Param("jellyfinId"), user.ID, user.Username, user.IsAdmin)
+	answerDeletionRequest(c, autoApproved, err)
+}
+
+// answerDeletionRequest says what became of a new deletion request.
+func answerDeletionRequest(c *gin.Context, autoApproved bool, err error) {
 	if err != nil {
 		switch {
 		case errors.Is(err, engine.ErrDeletionAlreadyRequested),

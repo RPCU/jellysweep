@@ -141,3 +141,33 @@ func TestDeletionRequestFlowOverRealRoutes(t *testing.T) {
 	_, html = admin.getHTML("/admin")
 	require.Contains(t, html, "admin-deletion-requests")
 }
+
+func TestDeletionRequestFromJellyfin(t *testing.T) {
+	f := newFixture(t)
+	f.withLibrary("Old Movie", "Other Film")
+	plugin, alice := f.anonymous(), f.loggedIn("alice")
+	ask := func(title string, body map[string]any, headers ...string) (*http.Response, map[string]any) {
+		return plugin.postJSON("/plugin/library/jf-"+title+"/request-delete", body, headers...)
+	}
+
+	resp, _ := ask("Old%20Movie", map[string]any{"username": "alice"})
+	require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+	resp, _ = ask("Old%20Movie", map[string]any{"username": " "}, "X-API-Key", pluginAPIKey)
+	require.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	resp, _ = ask("Unknown", map[string]any{"username": "alice"}, "X-API-Key", pluginAPIKey)
+	require.Equal(t, http.StatusNotFound, resp.StatusCode)
+
+	resp, body := ask("Old%20Movie", map[string]any{"username": "alice"}, "X-API-Key", pluginAPIKey)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.Equal(t, false, body["autoApproved"], "an admin decides")
+	_, body = alice.get("/api/deletion-requests")
+	require.Len(t, body["requests"], 1, "it is among the person's own requests")
+
+	resp, _ = ask("Old%20Movie", map[string]any{"username": "bob"}, "X-API-Key", pluginAPIKey)
+	require.Equal(t, http.StatusConflict, resp.StatusCode)
+
+	// Someone who never opened Jellysweep, and is a Jellyfin administrator.
+	resp, body = ask("Other%20Film", map[string]any{"username": "carol", "is_admin": true}, "X-API-Key", pluginAPIKey)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.Equal(t, true, body["autoApproved"])
+}

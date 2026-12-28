@@ -343,6 +343,16 @@ func (e *Engine) RequestDeletion(ctx context.Context, jellyfinID string, userID 
 	return autoApprove, nil
 }
 
+// RequestDeletionAs is RequestDeletion for someone known by name only, who may
+// never have signed in here.
+func (e *Engine) RequestDeletionAs(ctx context.Context, jellyfinID, username string, isAdmin bool) (bool, error) {
+	user, err := e.db.GetOrCreateUser(ctx, username)
+	if err != nil {
+		return false, fmt.Errorf("failed to get user: %w", err)
+	}
+	return e.RequestDeletion(ctx, jellyfinID, user.ID, user.Username, isAdmin)
+}
+
 // HandleDeletionRequest approves or denies a pending deletion request. Approved
 // requests are queued for deletion by the next cleanup run.
 func (e *Engine) HandleDeletionRequest(ctx context.Context, adminID, requestID uint, accept bool) error {

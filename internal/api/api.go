@@ -206,6 +206,7 @@ func (s *Server) setupPluginRoutes() error {
 
 	pluginAPI.GET("/health", h.GetHealth)
 	pluginAPI.POST("/check", h.CheckMediaItem)
+	pluginAPI.POST("/library/:jellyfinId/request-delete", h.RequestDeletion)
 
 	return nil
 }

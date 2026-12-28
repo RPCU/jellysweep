@@ -27,6 +27,24 @@ func (h *PluginHandler) GetHealth(c *gin.Context) {
 	c.JSON(200, gin.H{"status": "ok"})
 }
 
+// RequestDeletionBody is who asks for a deletion with the button in Jellyfin.
+type RequestDeletionBody struct {
+	Username string `json:"username"`
+	IsAdmin  bool   `json:"is_admin"` // a Jellyfin administrator, who may delete the title there anyway
+}
+
+// RequestDeletion requests the deletion of a library item for a Jellyfin user.
+// The plugin vouches for the user with the API key.
+func (h *PluginHandler) RequestDeletion(c *gin.Context) {
+	var body RequestDeletionBody
+	if err := c.ShouldBindJSON(&body); err != nil || strings.TrimSpace(body.Username) == "" {
+		jsonError(c, http.StatusBadRequest, "Username is required")
+		return
+	}
+	autoApproved, err := h.engine.RequestDeletionAs(c.Request.Context(), c.Param("jellyfinId"), body.Username, body.IsAdmin)
+	answerDeletionRequest(c, autoApproved, err)
+}
+
 // CheckMediaItemRequest represents the request structure for checking a media item.
 type CheckMediaItemRequest struct {
 	Name           string             `json:"name"`

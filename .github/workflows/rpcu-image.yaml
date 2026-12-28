@@ -58,3 +58,30 @@ jobs:
             DATE=${{ steps.meta.outputs.date }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  # The button in Jellyfin; atlas copies it into Jellyfin at start.
+  jellyfin-plugin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Image tag
+        id: meta
+        run: echo "tag=zot.rpcu.io/public/jellysweep-jellyfin:${GITHUB_SHA::8}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: zot.rpcu.io
+          username: ${{ secrets.REGISTRY_USER }}
+          password: ${{ secrets.REGISTRY_PASSWORD }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: jellyfin-plugin
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tag }}
+          cache-from: type=gha,scope=jellyfin-plugin
+          cache-to: type=gha,mode=max,scope=jellyfin-plugin

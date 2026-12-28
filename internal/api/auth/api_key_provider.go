@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"crypto/subtle"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -33,7 +34,7 @@ func (ap *APIKeyProvider) Callback(c *gin.Context) {
 // RequireAuth returns a middleware that always passes through when authentication is disabled.
 func (ap *APIKeyProvider) RequireAuth() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		if c.GetHeader("X-API-Key") != ap.apiKey {
+		if subtle.ConstantTimeCompare([]byte(c.GetHeader("X-API-Key")), []byte(ap.apiKey)) != 1 {
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid API key"})
 			c.Abort()
 			return
