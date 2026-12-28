@@ -512,10 +512,84 @@ type TitleStatus struct {
 	KeepRequested  bool       `json:"keepRequested"`
 	// DeletionRequested is set when someone's deletion request is pending or approved.
 	DeletionRequested bool `json:"deletionRequested"`
+	// Yours is what became of the asking user's own request, if they have one.
+	Yours *TitleAnswer `json:"yours,omitempty"`
+}
+
+// TitleAnswer is what became of someone's request for a title.
+type TitleAnswer struct {
+	Wants  string `json:"wants"`  // "keep" or "delete"
+	Status string `json:"status"` // "pending", "accepted" or "declined"
+}
+
+// answerShownFor is how long someone is told about the decision on their request.
+const answerShownFor = 14 * 24 * time.Hour
+
+// titleAnswer returns what became of a user's latest request for a title: nil
+// without one, or if it was withdrawn, ended or decided long ago.
+func (e *Engine) titleAnswer(ctx context.Context, jellyfinID, username string, queued *database.Media) (*TitleAnswer, error) {
+	user, err := e.db.GetUserByUsername(ctx, username)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var (
+		wants  string
+		status database.RequestStatus
+		model  gorm.Model
+	)
+	latest := func(w string, s database.RequestStatus, m gorm.Model) {
+		if wants == "" || m.CreatedAt.After(model.CreatedAt) {
+			wants, status, model = w, s, m
+		}
+	}
+	if queued != nil && queued.Request.ID != 0 && queued.Request.UserID == user.ID {
+		latest("keep", queued.Request.Status, queued.Request.Model)
+	}
+	keeps, err := e.db.GetLibraryKeepsByUser(ctx, user.ID)
+	if err != nil {
+		return nil, err
+	}
+	for _, k := range keeps {
+		if k.JellyfinID == jellyfinID {
+			latest("keep", k.Status, k.Model)
+		}
+	}
+	deletions, err := e.db.GetDeletionRequestsByUser(ctx, user.ID)
+	if err != nil {
+		return nil, err
+	}
+	for _, d := range deletions {
+		if d.JellyfinID == jellyfinID {
+			latest("delete", d.Status, d.Model)
+		}
+	}
+
+	answer := &TitleAnswer{Wants: wants}
+	switch status {
+	case database.RequestStatusPending:
+		answer.Status = "pending"
+		return answer, nil
+	case database.RequestStatusApproved, database.RequestStatusQueued:
+		answer.Status = "accepted"
+	case database.RequestStatusDenied:
+		answer.Status = "declined"
+	case database.RequestStatusCanceled, database.RequestStatusEnded, database.RequestStatusUnavailable:
+		return nil, nil
+	default: // no request
+		return nil, nil
+	}
+	if time.Since(model.UpdatedAt) > answerShownFor {
+		return nil, nil
+	}
+	return answer, nil
 }
 
 // GetTitleStatus looks up a title by its Jellyfin ID, without asking Jellyfin.
-func (e *Engine) GetTitleStatus(ctx context.Context, jellyfinID string) (*TitleStatus, error) {
+// With a username, it also says what became of that user's request.
+func (e *Engine) GetTitleStatus(ctx context.Context, jellyfinID, username string) (*TitleStatus, error) {
 	queued, err := e.liveMediaByJellyfinID(ctx)
 	if err != nil {
 		return nil, err
@@ -552,6 +626,16 @@ func (e *Engine) GetTitleStatus(ctx context.Context, jellyfinID string) (*TitleS
 		status.DeletionRequested = true
 	case !errors.Is(err, gorm.ErrRecordNotFound):
 		return nil, err
+	}
+
+	if username != "" {
+		var media *database.Media
+		if m, ok := queued[jellyfinID]; ok {
+			media = &m
+		}
+		if status.Yours, err = e.titleAnswer(ctx, jellyfinID, username, media); err != nil {
+			return nil, err
+		}
 	}
 	return status, nil
 }

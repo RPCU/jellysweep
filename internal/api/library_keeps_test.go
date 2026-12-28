@@ -97,3 +97,54 @@ func TestKeepAndStatusFromJellyfin(t *testing.T) {
 	require.NotNil(t, leaving["deleteAt"])
 	require.Equal(t, false, leaving["deletionRequested"])
 }
+
+func TestJellyfinTellsPeopleTheAnswer(t *testing.T) {
+	f := newFixture(t)
+	f.withLibrary("Old Movie", "Other Film")
+	alice, admin := f.loggedIn("alice"), f.loggedIn("admin")
+	plugin := f.anonymous()
+	key := []string{"X-API-Key", pluginAPIKey}
+	yours := func(id, who string) any {
+		resp, body := plugin.get("/plugin/library/"+id+"?username="+who, key...)
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+		return body["yours"]
+	}
+	answer := func(wants, status string) map[string]any { return map[string]any{"wants": wants, "status": status} }
+	first := func(path string) string {
+		_, body := admin.get(path)
+		return mediaPath(uint(body["requests"].([]any)[0].(map[string]any)["id"].(float64)))
+	}
+
+	require.Nil(t, yours("jf-Old%20Movie", "alice"))
+	require.Nil(t, yours("jf-Old%20Movie", "nobody"))
+
+	resp, _ := alice.postJSON("/api/library/jf-Old%20Movie/request-keep", nil)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.Equal(t, answer("keep", "pending"), yours("jf-Old%20Movie", "alice"))
+	require.Nil(t, yours("jf-Old%20Movie", "admin"), "someone else's request")
+	require.Nil(t, yours("jf-Other%20Film", "alice"), "another title")
+	keep := first("/admin/api/library-keeps")
+	resp, _ = admin.postJSON("/admin/api/library-keeps/"+keep+"/accept", nil)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.Equal(t, answer("keep", "accepted"), yours("jf-Old%20Movie", "alice"))
+	resp, _ = admin.postJSON("/admin/api/library-keeps/"+keep+"/end", nil)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.Nil(t, yours("jf-Old%20Movie", "alice"), "the protection was ended")
+
+	resp, _ = alice.postJSON("/api/library/jf-Other%20Film/request-delete", nil)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	resp, _ = admin.postJSON("/admin/api/deletion-requests/"+first("/admin/api/deletion-requests")+"/decline", nil)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.Equal(t, answer("delete", "declined"), yours("jf-Other%20Film", "alice"))
+
+	// The latest request counts.
+	resp, _ = alice.postJSON("/api/library/jf-Other%20Film/request-keep", nil)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.Equal(t, answer("keep", "pending"), yours("jf-Other%20Film", "alice"))
+
+	// In the deletion queue, the request lives on the media row.
+	media := f.createMedia(t, "Leaving", 2001)
+	resp, _ = plugin.postJSON("/plugin/library/"+media.JellyfinID+"/request-keep", map[string]any{"username": "alice"}, key...)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.Equal(t, answer("keep", "pending"), yours(media.JellyfinID, "alice"))
+}

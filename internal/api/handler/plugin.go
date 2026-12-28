@@ -55,9 +55,10 @@ func (h *PluginHandler) RequestKeep(c *gin.Context) {
 	answerKeepRequest(c, autoApproved, err)
 }
 
-// GetTitle says what is planned for a library item.
+// GetTitle says what is planned for a library item, and with ?username= what
+// became of that user's own request.
 func (h *PluginHandler) GetTitle(c *gin.Context) {
-	status, err := h.engine.GetTitleStatus(c.Request.Context(), c.Param("jellyfinId"))
+	status, err := h.engine.GetTitleStatus(c.Request.Context(), c.Param("jellyfinId"), c.Query("username"))
 	if err != nil {
 		log.Error("Title status failed", "error", err)
 		jsonError(c, http.StatusInternalServerError, "Failed to look up the title")

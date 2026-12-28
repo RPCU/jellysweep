@@ -123,11 +123,11 @@ public class ButtonController(ILibraryManager library, IUserManager users) : Con
         return File(PageButton.Script, "text/javascript; charset=utf-8");
     }
 
-    /// <summary>What is planned for a title. Only for a film or show of this server.</summary>
+    /// <summary>What is planned for a title, and the answer to their own request. Only for a film or show of this server.</summary>
     [HttpGet("Items/{id:guid}")]
     [Authorize]
     public async Task<ActionResult> Look(Guid id, CancellationToken stop)
-        => Find(id) is null ? NotFound() : await Ask(HttpMethod.Get, $"{id:N}", null, stop).ConfigureAwait(false);
+        => Find(id) is not { } user ? NotFound() : await Ask(HttpMethod.Get, $"{id:N}?username={Uri.EscapeDataString(user.Username)}", null, stop).ConfigureAwait(false);
 
     /// <summary>Asks for a title's deletion.</summary>
     [HttpPost("Items/{id:guid}/RequestDeletion")]
