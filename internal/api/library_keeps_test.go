@@ -3,6 +3,7 @@ package api_test
 import (
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 )
@@ -147,4 +148,34 @@ func TestJellyfinTellsPeopleTheAnswer(t *testing.T) {
 	resp, _ = plugin.postJSON("/plugin/library/"+media.JellyfinID+"/request-keep", map[string]any{"username": "alice"}, key...)
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 	require.Equal(t, answer("keep", "pending"), yours(media.JellyfinID, "alice"))
+}
+
+func TestJellyfinListsWhatLeavesSoon(t *testing.T) {
+	f := newFixture(t)
+	plugin := f.anonymous()
+	key := []string{"X-API-Key", pluginAPIKey}
+	resp, _ := plugin.get("/plugin/leaving")
+	require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+
+	soon, later, kept := f.createMedia(t, "Soon", 2001), f.createMedia(t, "Later", 2002), f.createMedia(t, "Kept", 2003)
+	ctx := t.Context()
+	require.NoError(t, f.db.SetMediaEstimatedDeleteAt(ctx, soon.ID, time.Now().Add(3*24*time.Hour)))
+	require.NoError(t, f.db.SetMediaEstimatedDeleteAt(ctx, later.ID, time.Now().Add(40*24*time.Hour)))
+	require.NoError(t, f.db.SetMediaEstimatedDeleteAt(ctx, kept.ID, time.Now().Add(24*time.Hour)))
+	until := time.Now().Add(90 * 24 * time.Hour)
+	require.NoError(t, f.db.SetMediaProtectedUntil(ctx, kept.ID, &until))
+
+	leaving := func() []any {
+		resp, body := plugin.get("/plugin/leaving", key...)
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+		return body["titles"].([]any)
+	}
+	require.Len(t, leaving(), 1)
+	first := leaving()[0].(map[string]any)
+	require.Equal(t, soon.JellyfinID, first["id"])
+	require.Equal(t, false, first["keepRequested"])
+
+	resp, _ = plugin.postJSON("/plugin/library/"+soon.JellyfinID+"/request-keep", map[string]any{"username": "alice"}, key...)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.Equal(t, true, leaving()[0].(map[string]any)["keepRequested"])
 }

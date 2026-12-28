@@ -67,6 +67,20 @@ func (h *PluginHandler) GetTitle(c *gin.Context) {
 	c.JSON(http.StatusOK, status)
 }
 
+// leavingSoon is how far ahead people are told that a title goes.
+const leavingSoon = 14 * 24 * time.Hour
+
+// GetLeaving lists the titles that are deleted within two weeks.
+func (h *PluginHandler) GetLeaving(c *gin.Context) {
+	leaving, err := h.engine.GetLeaving(c.Request.Context(), leavingSoon)
+	if err != nil {
+		log.Error("Titles that leave soon failed", "error", err)
+		jsonError(c, http.StatusInternalServerError, "Failed to look up what leaves soon")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"titles": leaving})
+}
+
 func pluginRequest(c *gin.Context) (PluginRequestBody, bool) {
 	var body PluginRequestBody
 	if err := c.ShouldBindJSON(&body); err != nil || strings.TrimSpace(body.Username) == "" {

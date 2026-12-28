@@ -1,11 +1,13 @@
 package engine
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"charm.land/log/v2"
@@ -514,6 +516,50 @@ type TitleStatus struct {
 	DeletionRequested bool `json:"deletionRequested"`
 	// Yours is what became of the asking user's own request, if they have one.
 	Yours *TitleAnswer `json:"yours,omitempty"`
+}
+
+// Leaving is a title that is deleted soon.
+type Leaving struct {
+	JellyfinID    string    `json:"id"`
+	DeleteAt      time.Time `json:"deleteAt"`
+	Unkeepable    bool      `json:"unkeepable"`
+	KeepRequested bool      `json:"keepRequested"`
+}
+
+// GetLeaving returns the titles that are deleted within the given time, the
+// first one to go first.
+func (e *Engine) GetLeaving(ctx context.Context, within time.Duration) ([]Leaving, error) {
+	queued, err := e.liveMediaByJellyfinID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	active, err := e.db.GetActiveLibraryKeeps(ctx)
+	if err != nil {
+		return nil, err
+	}
+	pending, err := e.db.GetPendingLibraryKeeps(ctx)
+	if err != nil {
+		return nil, err
+	}
+	until := time.Now().Add(within)
+	leaving := []Leaving{}
+	for id, media := range queued {
+		at := media.EstimatedDeleteAt
+		if at.IsZero() {
+			at = media.DefaultDeleteAt
+		}
+		if at.After(until) || isProtected(media) || findKeep(active, id, "") != nil {
+			continue
+		}
+		leaving = append(leaving, Leaving{
+			JellyfinID: id, DeleteAt: at, Unkeepable: media.Unkeepable,
+			KeepRequested: (media.Request.ID != 0 && media.Request.Status == database.RequestStatusPending) || findKeep(pending, id, "") != nil,
+		})
+	}
+	slices.SortFunc(leaving, func(a, b Leaving) int {
+		return cmp.Or(a.DeleteAt.Compare(b.DeleteAt), strings.Compare(a.JellyfinID, b.JellyfinID))
+	})
+	return leaving, nil
 }
 
 // TitleAnswer is what became of someone's request for a title.

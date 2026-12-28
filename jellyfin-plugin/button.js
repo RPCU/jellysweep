@@ -8,7 +8,7 @@
     return e
   }
 
-  const call = (method, path) => fetch(ApiClient.getUrl(`JellysweepButton/Items/${path}`), {
+  const call = (method, path) => fetch(ApiClient.getUrl(`JellysweepButton/${path}`), {
     method, headers: { Authorization: `MediaBrowser Token="${ApiClient.accessToken()}"` },
   })
 
@@ -32,8 +32,25 @@
     .rpcu-action .material-icons { font-size: 1.3em; }
     .jellysweep-note { padding: 4px 12px; border-radius: 999px; background: rgb(66 176 229 / .18); color: #bfe6fa; font-size: .92em; }
     .jellysweep-note.leaving { background: rgb(229 72 77 / .22); color: #ffc9cb; }
+    .jellysweep-leaving { padding-bottom: 1.5em; }
+    .jellysweep-leaving p { margin: 0 0 .8em; opacity: .75; }
+    .jellysweep-leaving ul { list-style: none; display: flex; gap: 16px; margin: 0; padding-top: 4px; padding-bottom: 10px; overflow-x: auto; scroll-snap-type: x proximity; }
+    .jellysweep-leaving li { flex: none; width: 150px; scroll-snap-align: start; }
+    .jellysweep-leaving .jellysweep-title { display: block; width: 100%; padding: 0; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+    .jellysweep-leaving .jellysweep-picture { display: block; aspect-ratio: 2 / 3; border-radius: 12px; background: rgb(255 255 255 / .08) center / cover; }
+    .jellysweep-leaving .jellysweep-title:hover .jellysweep-picture, .jellysweep-leaving .jellysweep-title:focus-visible .jellysweep-picture { box-shadow: 0 0 0 2px #42b0e5; }
+    .jellysweep-leaving .jellysweep-title:focus { outline: none; }
+    .jellysweep-leaving b, .jellysweep-leaving small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .jellysweep-leaving b { margin-top: 8px; font-weight: 500; }
+    .jellysweep-leaving small { margin: 2px 0 8px; color: #ffc9cb; }
+    .jellysweep-leaving .rpcu-action { width: 100%; box-sizing: border-box; justify-content: center; padding: 7px 10px; }
+    .jellysweep-leaving .rpcu-action:disabled { opacity: .6; cursor: default; }
     .jellysweep-note.declined { background: rgb(255 255 255 / .12); color: inherit; }` }))
 
+  const left = t => {
+    const days = Math.ceil((new Date(t) - Date.now()) / 86400000)
+    return days > 1 ? `Leaving in ${days} days` : days === 1 ? 'Leaving tomorrow' : 'Leaving soon'
+  }
   const day = t => new Date(t).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' })
   // notes say in a few words what is planned for a title, and what became of one's own request.
   function notes(s) {
@@ -41,8 +58,7 @@
     if (s.forever) say.push(['Kept forever'])
     else if (s.protectedUntil) say.push([`Kept until ${day(s.protectedUntil)}`])
     else if (s.deleteAt) {
-      const days = Math.ceil((new Date(s.deleteAt) - Date.now()) / 86400000)
-      say.push([`${days > 1 ? `Leaving in ${days} days` : days === 1 ? 'Leaving tomorrow' : 'Leaving soon'}${s.keepRequested && !mine('keep') ? ', someone asked to keep it' : ''}`, 'leaving'])
+      say.push([`${left(s.deleteAt)}${s.keepRequested && !mine('keep') ? ', someone asked to keep it' : ''}`, 'leaving'])
     } else if (s.keepRequested && !mine('keep')) say.push(['Someone asked to keep it'])
     else if (s.deletionRequested && yours?.wants !== 'delete') say.push(['Someone asked to delete it', 'leaving'])
     if (yours) say.push([yours.status === 'pending' ? `You asked to ${yours.wants} it, an admin will decide` : `Your request to ${yours.wants} it was ${yours.status}`, yours.status === 'declined' ? 'declined' : ''])
@@ -57,7 +73,7 @@
       for (const b of buttons) b.disabled = true
       let said
       try {
-        const res = await call('POST', path)
+        const res = await call('POST', `Items/${path}`)
         const r = await res.json().catch(() => ({}))
         said = r.message || r.error
       } catch { /* said below */ }
@@ -84,7 +100,7 @@
     clear()
     const item = await ApiClient.getItem(ApiClient.getCurrentUserId(), id)
     if (!['Movie', 'Series'].includes(item.Type)) return
-    const res = await call('GET', id)
+    const res = await call('GET', `Items/${id}`)
     if (res.status === 404) return
     const status = res.ok ? await res.json() : {}
     // Another title was opened meanwhile.
@@ -110,7 +126,34 @@
     for (const [text, look] of notes(status)) row.append(el('span', { className: `jellysweep-note ${look || ''}`, textContent: text }))
   }
 
+  // home lists under the other rows what leaves within two weeks.
+  async function home(page) {
+    const after = page.querySelector('#homeTab .sections') || page.querySelector('.homeSectionsContainer') || page.querySelector('.sections')
+    if (!after || !window.ApiClient?.accessToken()) return
+    const res = await call('GET', 'Leaving')
+    const list = res.ok ? await res.json() : []
+    page.querySelector('.jellysweep-leaving')?.remove()
+    if (!list.length) return
+    style()
+    const again = () => home(page).catch(() => {})
+    after.after(el('div', { className: 'verticalSection jellysweep-leaving' },
+      el('h2', { className: 'sectionTitle sectionTitle-cards padded-left padded-right', textContent: 'Leaving soon' }),
+      el('p', { className: 'padded-left padded-right', textContent: 'Still want to watch one of these? Ask to keep it.' }),
+      el('ul', { className: 'padded-left padded-right' }, ...list.map(x => {
+        const picture = el('span', { className: 'jellysweep-picture' })
+        if (x.picture) picture.style.backgroundImage = `url("${ApiClient.getUrl(`Items/${x.id}/Images/Primary`, { fillWidth: 300, quality: 90 })}")`
+        const it = x.show ? 'the whole show, with every season,' : 'this film'
+        return el('li', {},
+          el('button', { type: 'button', className: 'jellysweep-title', title: x.name, onclick: () => { location.hash = `#/details?id=${x.id}&serverId=${ApiClient.serverId()}` } },
+            picture, el('b', { textContent: x.name }), el('small', { textContent: left(x.deleteAt) })),
+          x.unkeepable ? null : el('button', { type: 'button', className: 'rpcu-action', disabled: x.keepRequested, textContent: x.keepRequested ? 'Asked to keep' : 'Keep', 'aria-label': `Keep ${x.name}`, onclick: () => dialog(
+            `Keep “${x.name}”?`, `An admin decides. If you keep it, ${it} is not picked for deletion.`,
+            [['Keep it for now', 'jellysweep-keep', `${x.id}/RequestKeep`], ['Keep it forever', '', `${x.id}/RequestKeep?forever=true`]], again) }))
+      }))))
+  }
+
   document.addEventListener('viewshow', e => {
+    if (e.target.id === 'indexPage' || e.target.classList?.contains('homePage')) return home(e.target).catch(() => {})
     if (e.target.id === 'itemDetailPage' || e.target.classList?.contains('itemDetailPage')) show(e.target).catch(() => {})
   })
 })()

@@ -66,6 +66,8 @@ ______________________________________________________________________
 Jellysweep looks up your entire media library in jellyfin, sonarr and radarr. Based on different user-defined filers, it then decides which
 media items are no longer needed and marks them for deletion by adding special tags in sonarr/radarr.
 Your users can then request to keep specific items via the web interface. Admins can review and approve/decline these requests.
+
+With the plugin in `jellyfin-plugin/`, Jellyfin's web page also shows what leaves within two weeks on its home page, each title with a Keep button. People only see titles they have access to.
 Users will receive an email notification, if content that they requested (in jellyseer) is marked for deletion.
 After a configurable grace period, the media items are then deleted. There is als an option to speed up the deletion process when disk space is running low.
 

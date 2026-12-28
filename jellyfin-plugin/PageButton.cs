@@ -4,8 +4,10 @@ using System.Net.Http.Json;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using MediaBrowser.Controller.Library;
+using MediaBrowser.Model.Entities;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.Movies;
 using MediaBrowser.Controller.Entities.TV;
@@ -129,6 +131,36 @@ public class ButtonController(ILibraryManager library, IUserManager users) : Con
     public async Task<ActionResult> Look(Guid id, CancellationToken stop)
         => Find(id) is not { } user ? NotFound() : await Ask(HttpMethod.Get, $"{id:N}?username={Uri.EscapeDataString(user.Username)}", null, stop).ConfigureAwait(false);
 
+    private sealed record Going(
+        [property: JsonPropertyName("id")] string Id,
+        [property: JsonPropertyName("deleteAt")] DateTime DeleteAt,
+        [property: JsonPropertyName("unkeepable")] bool Unkeepable,
+        [property: JsonPropertyName("keepRequested")] bool KeepRequested);
+
+    private sealed record Titles([property: JsonPropertyName("titles")] List<Going> List);
+
+    /// <summary>What leaves within two weeks, of what this person can see.</summary>
+    [HttpGet("Leaving")]
+    [Authorize]
+    public async Task<ActionResult> Leaving(CancellationToken stop)
+    {
+        if (await Send(HttpMethod.Get, "leaving", null, stop).ConfigureAwait(false) is not { } text)
+        {
+            return StatusCode(StatusCodes.Status502BadGateway);
+        }
+
+        var found = new List<object>();
+        foreach (var x in JsonSerializer.Deserialize<Titles>(text)?.List ?? [])
+        {
+            if (found.Count < 24 && Guid.TryParse(x.Id, out var id) && Find(id) is { } user && library.GetItemById<BaseItem>(id, user) is { } item)
+            {
+                found.Add(new { id = item.Id.ToString("N"), name = item.Name, show = item is Series, picture = item.HasImage(ImageType.Primary), x.DeleteAt, x.Unkeepable, x.KeepRequested });
+            }
+        }
+
+        return new JsonResult(found, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
+    }
+
     /// <summary>Asks for a title's deletion.</summary>
     [HttpPost("Items/{id:guid}/RequestDeletion")]
     [Authorize]
@@ -152,7 +184,15 @@ public class ButtonController(ILibraryManager library, IUserManager users) : Con
 
     private async Task<ActionResult> Ask(HttpMethod method, string path, Asked? asked, CancellationToken stop)
     {
-        using var request = new HttpRequestMessage(method, $"{PageButton.Address}/plugin/library/{path}");
+        return await Send(method, $"library/{path}", asked, stop, true).ConfigureAwait(false) is { } text
+            ? new ContentResult { StatusCode = Response.StatusCode, ContentType = "application/json", Content = text }
+            : StatusCode(StatusCodes.Status502BadGateway, new { error = "Jellysweep didn't answer. Try again." });
+    }
+
+    // What Jellysweep says, or nothing. With pass, its status becomes ours.
+    private async Task<string?> Send(HttpMethod method, string path, Asked? asked, CancellationToken stop, bool pass = false)
+    {
+        using var request = new HttpRequestMessage(method, $"{PageButton.Address}/plugin/{path}");
         if (asked is not null)
         {
             request.Content = JsonContent.Create(asked);
@@ -162,18 +202,23 @@ public class ButtonController(ILibraryManager library, IUserManager users) : Con
         try
         {
             using var answer = await Http.SendAsync(request, stop).ConfigureAwait(false);
-            if (answer.StatusCode is HttpStatusCode.OK or HttpStatusCode.Conflict or HttpStatusCode.NotFound
+            if ((answer.StatusCode is HttpStatusCode.OK || (pass && answer.StatusCode is HttpStatusCode.Conflict or HttpStatusCode.NotFound))
                 && answer.Content.Headers.ContentType?.MediaType == "application/json")
             {
-                return new ContentResult { StatusCode = (int)answer.StatusCode, ContentType = "application/json", Content = await answer.Content.ReadAsStringAsync(stop).ConfigureAwait(false) };
+                if (pass)
+                {
+                    Response.StatusCode = (int)answer.StatusCode;
+                }
+
+                return await answer.Content.ReadAsStringAsync(stop).ConfigureAwait(false);
             }
         }
         catch (Exception e) when (e is HttpRequestException || (e is TaskCanceledException && !stop.IsCancellationRequested))
         {
-            // said below
+            // said by who asks
         }
 
-        return StatusCode(StatusCodes.Status502BadGateway, new { error = "Jellysweep didn't answer. Try again." });
+        return null;
     }
 
     private Jellyfin.Database.Implementations.Entities.User? Find(Guid id)
