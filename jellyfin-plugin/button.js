@@ -43,6 +43,7 @@
     .jellysweep-leaving b, .jellysweep-leaving small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .jellysweep-leaving b { margin-top: 8px; font-weight: 500; }
     .jellysweep-leaving small { margin: 2px 0 8px; color: #ffc9cb; }
+    .jellysweep-leaving em { display: block; font-style: normal; font-size: .9em; opacity: .75; }
     .jellysweep-leaving .rpcu-action { width: 100%; box-sizing: border-box; justify-content: center; padding: 7px 10px; }
     .jellysweep-leaving .rpcu-action:disabled { opacity: .6; cursor: default; }
     .jellysweep-note.declined { background: rgb(255 255 255 / .12); color: inherit; }` }))
@@ -146,7 +147,7 @@
         return el('li', {},
           el('button', { type: 'button', className: 'jellysweep-title', title: x.name, onclick: () => { location.hash = `#/details?id=${x.id}&serverId=${ApiClient.serverId()}` } },
             picture, el('b', { textContent: x.name }), el('small', { textContent: left(x.deleteAt) })),
-          x.unkeepable ? null : el('button', { type: 'button', className: 'rpcu-action', disabled: x.keepRequested, textContent: x.keepRequested ? 'Asked to keep' : 'Keep', 'aria-label': `Keep ${x.name}`, onclick: () => dialog(
+          x.unkeepable ? el('em', { textContent: 'An admin decided to delete it' }) : el('button', { type: 'button', className: 'rpcu-action', disabled: x.keepRequested, textContent: x.keepRequested ? 'Asked to keep' : 'Keep', 'aria-label': `Keep ${x.name}`, onclick: () => dialog(
             `Keep “${x.name}”?`, `An admin decides. If you keep it, ${it} is not picked for deletion.`,
             [['Keep it for now', 'jellysweep-keep', `${x.id}/RequestKeep`], ['Keep it forever', '', `${x.id}/RequestKeep?forever=true`]], again) }))
       }))))
