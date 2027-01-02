@@ -479,6 +479,12 @@ func (s *Sonarr) GetItemAddedDate(ctx context.Context, seriesID int32, since tim
 	// Find the earliest "downloaded" or "importedepisodefile" event
 	var earliestTime *time.Time
 	for _, record := range allHistory {
+		// Some servers that speak the Sonarr API (HolyArrs) ignore the seriesIds
+		// filter and answer every series' history: another series' older import
+		// would make this one look older than it is.
+		if record.GetSeriesId() != seriesID {
+			continue
+		}
 		eventType := record.GetEventType()
 		if eventType == sonarrAPI.EPISODEHISTORYEVENTTYPE_DOWNLOAD_FOLDER_IMPORTED ||
 			eventType == sonarrAPI.EPISODEHISTORYEVENTTYPE_SERIES_FOLDER_IMPORTED {
