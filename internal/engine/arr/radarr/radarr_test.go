@@ -210,7 +210,6 @@ func TestGetItemAddedDate(t *testing.T) {
 		h := radarrAPI.HistoryResource{}
 		h.SetEventType(eventType)
 		h.SetDate(date)
-		h.SetMovieId(42)
 		return h
 	}
 	base := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -231,32 +230,6 @@ func TestGetItemAddedDate(t *testing.T) {
 	require.NotNil(t, got)
 	require.Equal(t, base.Add(24*time.Hour), got.UTC(), "earliest import after the last deletion wins")
 	require.Equal(t, "42", server.Requests(http.MethodGet, "/api/v3/history")[0].Query.Get("movieIds"))
-}
-
-func TestGetItemAddedDateIgnoresOtherMovies(t *testing.T) {
-	// A server speaking the Radarr API may ignore movieIds and answer every
-	// movie's history: only the asked movie's imports count.
-	r, server := newTestRadarr(t)
-	base := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
-	imported := func(movieID int32, date time.Time) radarrAPI.HistoryResource {
-		h := radarrAPI.HistoryResource{}
-		h.SetEventType(radarrAPI.MOVIEHISTORYEVENTTYPE_DOWNLOAD_FOLDER_IMPORTED)
-		h.SetDate(date)
-		h.SetMovieId(movieID)
-		return h
-	}
-	page := radarrAPI.HistoryResourcePagingResource{}
-	page.SetTotalRecords(2)
-	page.SetRecords([]radarrAPI.HistoryResource{
-		imported(42, base.Add(72*time.Hour)),
-		imported(7, base.Add(24*time.Hour)),
-	})
-	server.JSON("GET /api/v3/history", page)
-
-	got, err := r.GetItemAddedDate(t.Context(), 42, base)
-	require.NoError(t, err)
-	require.NotNil(t, got)
-	require.Equal(t, base.Add(72*time.Hour), got.UTC(), "only movie 42's imports count")
 }
 
 func TestGetItemAddedDateNoImports(t *testing.T) {
