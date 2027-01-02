@@ -335,6 +335,7 @@ func TestGetItemAddedDateFindsEarliestImportAfterSince(t *testing.T) {
 		h := sonarrAPI.HistoryResource{}
 		h.SetEventType(eventType)
 		h.SetDate(date)
+		h.SetSeriesId(42)
 		return h
 	}
 	base := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -363,6 +364,7 @@ func TestGetItemAddedDateIgnoresImportsBeforeSince(t *testing.T) {
 	old := sonarrAPI.HistoryResource{}
 	old.SetEventType(sonarrAPI.EPISODEHISTORYEVENTTYPE_DOWNLOAD_FOLDER_IMPORTED)
 	old.SetDate(base.Add(-24 * time.Hour))
+	old.SetSeriesId(42)
 	page := sonarrAPI.HistoryResourcePagingResource{}
 	page.SetTotalRecords(1)
 	page.SetRecords([]sonarrAPI.HistoryResource{old})
@@ -390,6 +392,7 @@ func TestGetItemAddedDatePaginates(t *testing.T) {
 		h := sonarrAPI.HistoryResource{}
 		h.SetEventType(sonarrAPI.EPISODEHISTORYEVENTTYPE_DOWNLOAD_FOLDER_IMPORTED)
 		h.SetDate(date)
+		h.SetSeriesId(42)
 		return h
 	}
 	base := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -410,6 +413,32 @@ func TestGetItemAddedDatePaginates(t *testing.T) {
 	require.NotNil(t, got)
 	require.Equal(t, base.Add(24*time.Hour), got.UTC(), "the older import on page 2 must be found")
 	require.Len(t, server.Requests(http.MethodGet, "/api/v3/history"), 2)
+}
+
+func TestGetItemAddedDateIgnoresOtherSeries(t *testing.T) {
+	// HolyArrs answers /api/v3/history with every series, whatever seriesIds
+	// says: another series' older import must not make this one look old.
+	s, server := newTestSonarr(t)
+	base := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
+	imported := func(seriesID int32, date time.Time) sonarrAPI.HistoryResource {
+		h := sonarrAPI.HistoryResource{}
+		h.SetEventType(sonarrAPI.EPISODEHISTORYEVENTTYPE_DOWNLOAD_FOLDER_IMPORTED)
+		h.SetDate(date)
+		h.SetSeriesId(seriesID)
+		return h
+	}
+	page := sonarrAPI.HistoryResourcePagingResource{}
+	page.SetTotalRecords(2)
+	page.SetRecords([]sonarrAPI.HistoryResource{
+		imported(42, base.Add(72*time.Hour)),
+		imported(7, base.Add(24*time.Hour)), // another series, older
+	})
+	server.JSON("GET /api/v3/history", page)
+
+	got, err := s.GetItemAddedDate(t.Context(), 42, base)
+	require.NoError(t, err)
+	require.NotNil(t, got)
+	require.Equal(t, base.Add(72*time.Hour), got.UTC(), "only series 42's imports count")
 }
 
 func TestAPIErrorsPropagate(t *testing.T) {
