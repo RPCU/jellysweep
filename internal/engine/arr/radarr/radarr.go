@@ -453,11 +453,6 @@ func (r *Radarr) GetItemAddedDate(ctx context.Context, movieID int32, since time
 	// Find the earliest "downloaded" or "importedmovie" event that is after 'since'
 	var earliestTime *time.Time
 	for _, record := range allHistory {
-		// Servers that speak the Radarr API may ignore the movieIds filter (as
-		// HolyArrs does for seriesIds on its Sonarr side): skip other movies.
-		if record.GetMovieId() != movieID {
-			continue
-		}
 		eventType := record.GetEventType()
 		if eventType == radarrAPI.MOVIEHISTORYEVENTTYPE_DOWNLOAD_FOLDER_IMPORTED ||
 			eventType == radarrAPI.MOVIEHISTORYEVENTTYPE_MOVIE_FOLDER_IMPORTED {
